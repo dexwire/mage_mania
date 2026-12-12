@@ -22,6 +22,27 @@
   #hudToggle:hover { border-color: rgba(128,128,128,0.9); }
   #hudToggle .arr { display: inline-block; margin-left: 6px; transition: transform 0.15s; }
   #hudToggle[aria-expanded="true"] .arr { transform: rotate(180deg); }
+  #inviteBtn {
+    position: fixed; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 8px); z-index: 5;
+    font: 600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--hud-fg); background: var(--hud-bg);
+    border: 1px solid rgba(128,128,128,0.5); border-radius: 8px; padding: 8px 12px; cursor: pointer; pointer-events: auto;
+  }
+  #inviteBtn:hover { border-color: rgba(128,128,128,0.9); }
+  #invitePanel {
+    position: fixed; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 44px); z-index: 5; display: none;
+    width: min(360px, calc(100vw - 24px)); box-sizing: border-box; padding: 12px; border-radius: 8px;
+    font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--hud-fg); background: var(--hud-bg);
+    border: 1px solid rgba(128,128,128,0.5); pointer-events: auto;
+  }
+  #invitePanel p { margin: 0 0 8px; }
+  #invitePanel .row { display: flex; gap: 6px; }
+  #invitePanel input { flex: 1; min-width: 0; font: 12px/1 system-ui, sans-serif; padding: 8px; border-radius: 6px; color: var(--hud-fg);
+    background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.5); }
+  #invitePanel button { font: 600 12px/1 system-ui, sans-serif; padding: 8px 10px; border-radius: 6px; cursor: pointer; color: var(--hud-fg);
+    background: rgba(128,128,128,0.2); border: 1px solid rgba(128,128,128,0.5); }
+  #invitePanel button:hover { border-color: rgba(128,128,128,0.9); }
+  #invitePanel .stat { margin: 8px 0 0; font-weight: 600; }
+  #invitePanel .note { margin: 6px 0 0; font-size: 11px; opacity: 0.7; }
   #hud {
     position: fixed; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 44px); display: none; max-width: calc(100vw - 24px);
     font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -72,6 +93,13 @@
 <canvas id="c"></canvas>
 <div id="flash"></div>
 <button id="hudToggle" type="button" aria-expanded="false" aria-controls="hud">Info &amp; controls<span class="arr">&#9662;</span></button>
+<button id="inviteBtn" type="button" aria-expanded="false" aria-controls="invitePanel">Invite friend</button>
+<div id="invitePanel">
+  <p><b>Play with a friend.</b> Send them this link. When they open it, you both appear in the same arena.</p>
+  <div class="row"><input id="inviteLink" type="text" readonly aria-label="Invite link"><button id="inviteCopy" type="button">Copy</button><button id="inviteShare" type="button" style="display:none">Share</button></div>
+  <p class="stat" id="inviteStatus"></p>
+  <p class="note">Connects browser to browser (WebRTC via PeerJS). Keep this tab open while friends are playing. Some strict networks can block direct connections.</p>
+</div>
 <div id="hud">
   <div id="status"><b>No controller detected</b> – press any button on it</div>
   <div id="net"><b>Solo</b></div>
@@ -91,6 +119,7 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 (function () {
   var canvas = document.getElementById('c');
@@ -346,21 +375,138 @@
   // as "presence" (absolute state, ~20Hz). Discrete actions (lobs) are events that
   // carry launch parameters; every client simulates the arc locally. If anyone
   // quits, nothing breaks: their presence just disappears for everyone else.
-  var room = null;
-  if (window.claude && claude.use) {
+  var room = null, netNote = '';
+  function onShotMsg(msg) {                // a remote player fired (same handler for the Claude room and for PeerJS)
+    if (!msg || msg.sameTab) return;       // sameTab: we already spawned our own locally
+    var d = msg.data;
+    if (!d || !Array.isArray(d.p)) return;
+    if (d.w === 2) { spawnRing(d.p, d.yaw, paletteColor(d.c), d.pt); return; }
+    if (!Array.isArray(d.v)) return;
+    spawnShot(d.p, d.v, paletteColor(d.c), d.g, d.w, msg.peer, d.c);   // pass the colour index so others see the same element effect
+  }
+  if (window.claude && claude.use) {       // running inside Claude: its built-in room
     claude.use('room').then(function (r) {
       room = r;
       if (!room) return;
-      room.on('shot', function (msg) {
-        if (msg.sameTab) return;           // we already spawned our own locally
-        var d = msg.data;
-        if (!d || !Array.isArray(d.p)) return;
-        if (d.w === 2) { spawnRing(d.p, d.yaw, paletteColor(d.c), d.pt); return; }
-        if (!Array.isArray(d.v)) return;
-        spawnShot(d.p, d.v, paletteColor(d.c), d.g, d.w, msg.peer, d.c);   // pass the colour index so others see the same element effect
-      });
+      room.on('shot', onShotMsg);
     }).catch(function () { room = null; });
   }
+
+  // ---------- PeerJS multiplayer (used when the page is hosted normally, e.g. GitHub Pages) ----------
+  // Full mesh: everybody connects directly to everybody (WebRTC data channels, up to PJ_MAX players). The free public PeerJS
+  // server is only used to introduce browsers to each other. An invite link carries the inviter's peer id (?join=ID); the
+  // newcomer dials that id, and the inviter's connection then hands over its list of other players so the newcomer dials them too.
+  // Exposes the same small API as the Claude room (peers / presence / emit / on / connected) so the game code doesn't care which it uses.
+  var PJ_MAX = 8;
+  var PJ_ICE = [                           // STUN only. For players behind strict NATs add a TURN server here, e.g. { urls: 'turn:HOST:3478', username: 'u', credential: 'p' }
+    { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }
+  ];
+  var pj = null, pjStarting = false, pjListeners = {}, pjHooks = [];
+  function pjChanged() { for (var i = 0; i < pjHooks.length; i++) { try { pjHooks[i](); } catch (e) {} } }
+  function pjRandomId() { var a = 'abcdefghjkmnpqrstuvwxyz23456789', s = 'mm-'; for (var i = 0; i < 6; i++) s += a.charAt(Math.floor(Math.random() * a.length)); return s; }
+  function pjValidId(id) { return typeof id === 'string' && /^[A-Za-z0-9_-]{3,64}$/.test(id); }
+  function ensurePeerLib(cb) {
+    if (window.Peer) return cb(true);
+    var el = document.createElement('script');   // the unpkg tag failed: try a second CDN
+    el.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+    el.onload = function () { cb(!!window.Peer); }; el.onerror = function () { cb(false); };
+    document.head.appendChild(el);
+  }
+  function pjBroadcast(msg) {
+    if (!pj) return;
+    for (var id in pj.conns) { var c = pj.conns[id]; if (c && c.open) { try { c.send(msg); } catch (e) {} } }
+  }
+  function pjDial(id) {
+    if (!pj || !pjValidId(id) || id === pj.id || pj.conns[id] || pj.dialing[id]) return;
+    if (Object.keys(pj.conns).length >= PJ_MAX - 1) return;
+    pj.dialing[id] = true;
+    var c = pj.peer.connect(id, { serialization: 'json', reliable: true });
+    c._dialer = pj.id;
+    pjWire(c);
+  }
+  function pjWire(c) {
+    var id = c.peer;
+    c.on('open', function () { if (pj) { delete pj.dialing[id]; pjRegister(c); } });
+    c.on('data', function (m) { pjHandle(c, m); });
+    c.on('close', function () { pjDrop(c); });
+    c.on('error', function () { pjDrop(c); });
+  }
+  function pjRegister(c) {
+    var id = c.peer, ex = pj.conns[id], minId = pj.id < id ? pj.id : id;
+    if (ex && ex !== c) {                 // both sides dialled each other: both keep the one dialled by the smaller id
+      if (ex._dialer === minId) { c._dup = true; c.close(); return; }
+      if (c._dialer === minId) { ex._dup = true; ex.close(); }
+      else { c._dup = true; c.close(); return; }
+    }
+    if (!ex && Object.keys(pj.conns).length >= PJ_MAX - 1) { c._dup = true; c.close(); return; }
+    pj.conns[id] = c;
+    try { c.send({ t: 'peers', l: Object.keys(pj.conns) }); } catch (e) {}
+    if (pj.me) { try { c.send({ t: 'p', d: pj.me }); } catch (e) {} }
+    netNote = '';
+    pjChanged();
+  }
+  function pjDrop(c) {
+    if (!pj) return;
+    delete pj.dialing[c.peer];
+    if (c._dup) return;
+    if (pj.conns[c.peer] === c) { delete pj.conns[c.peer]; delete pj.states[c.peer]; pjChanged(); }
+  }
+  function pjHandle(c, m) {
+    if (!pj || !m || typeof m !== 'object' || pj.conns[c.peer] !== c) return;
+    if (m.t === 'p') { if (m.d && typeof m.d === 'object') pj.states[c.peer] = m.d; }
+    else if (m.t === 'e') {
+      var l = pjListeners[m.k];
+      if (l && typeof m.k === 'string') for (var i = 0; i < l.length; i++) { try { l[i]({ peer: c.peer, data: m.d }); } catch (e) {} }
+    } else if (m.t === 'peers' && Array.isArray(m.l)) {
+      for (var j = 0; j < m.l.length && j < 16; j++) pjDial(m.l[j]);
+    }
+  }
+  var pjRoom = {
+    peers: function () {
+      if (!pj) return [];
+      var l = [{ peer: pj.id, isMe: true, kind: 'viewer', presence: pj.me || {} }];
+      for (var id in pj.conns) l.push({ peer: id, isMe: false, kind: 'viewer', presence: pj.states[id] || {} });
+      return l;
+    },
+    presence: function (o) { if (pj) { pj.me = o; pjBroadcast({ t: 'p', d: o }); } return Promise.resolve(); },
+    emit: function (k, d) { pjBroadcast({ t: 'e', k: k, d: d }); return Promise.resolve(); },
+    on: function (k, f) { (pjListeners[k] = pjListeners[k] || []).push(f); },
+    connected: function () { return !!pj && pj.open; }
+  };
+  pjRoom.on('shot', onShotMsg);
+  function pjStart(joinId) {              // go online: take a peer id and, if given, dial the player who invited us
+    if (pj || pjStarting) return;
+    pjStarting = true; netNote = 'connecting…'; pjChanged();
+    ensurePeerLib(function (ok) {
+      if (!ok) { pjStarting = false; netNote = 'could not load the multiplayer library'; pjChanged(); return; }
+      var tries = 0;
+      (function create() {
+        var id = pjRandomId(), peer;
+        try { peer = new Peer(id, { debug: 1, config: { iceServers: PJ_ICE } }); }
+        catch (e) { pjStarting = false; netNote = 'multiplayer is not available in this browser'; pjChanged(); return; }
+        var st = { peer: peer, id: id, open: false, conns: {}, states: {}, dialing: {}, me: null };
+        peer.on('open', function () {
+          st.open = true; pj = st; pjStarting = false; room = pjRoom; netNote = '';
+          if (joinId) { netNote = 'joining your friend…'; pjDial(joinId); }
+          pjChanged();
+        });
+        peer.on('connection', function (c) { c._dialer = c.peer; pjWire(c); });
+        peer.on('disconnected', function () { try { peer.reconnect(); } catch (e) {} });
+        peer.on('error', function (err) {
+          var type = err && err.type;
+          if (type === 'unavailable-id' && !st.open && tries++ < 4) { try { peer.destroy(); } catch (e) {} create(); return; }
+          if (type === 'peer-unavailable') {
+            var m = /peer\s+(\S+)/.exec(err.message || ''); if (m && pj) delete pj.dialing[m[1]];
+            netNote = "couldn't reach your friend (they may have left, or the link is old)";
+          } else if (type === 'network' || type === 'server-error' || type === 'socket-error' || type === 'socket-closed') netNote = 'could not reach the PeerJS server';
+          else netNote = 'connection problem (' + type + ')';
+          if (!st.open) pjStarting = false;
+          pjChanged();
+        });
+      })();
+    });
+  }
+  // ---------- end PeerJS ----------
 
   function colorFor(id) {
     var h = 0;
@@ -992,6 +1138,50 @@
       btn.blur();                                 // so Space / Enter go to the game, not back to the button
     });
   })();
+  (function () {                                  // Invite friend button + panel (one top panel open at a time)
+    var btn = document.getElementById('inviteBtn'), panel = document.getElementById('invitePanel');
+    var linkEl = document.getElementById('inviteLink'), statusEl = document.getElementById('inviteStatus');
+    var copyBtn = document.getElementById('inviteCopy'), shareBtn = document.getElementById('inviteShare');
+    var infoBtn = document.getElementById('hudToggle'), info = document.getElementById('hud');
+    var inClaude = !!(window.claude && claude.use);
+    function pageLink() { return location.href.split('#')[0].split('?')[0]; }
+    function refresh() {
+      if (inClaude && !pj) { linkEl.value = location.href; statusEl.textContent = 'Anyone who opens this page joins you.'; return; }
+      if (!pj) { linkEl.value = ''; statusEl.textContent = netNote ? 'Status: ' + netNote : 'Starting…'; return; }
+      linkEl.value = pageLink() + '?join=' + pj.id;
+      var n = Object.keys(pj.conns).length;
+      statusEl.textContent = n ? n + (n === 1 ? ' friend connected' : ' friends connected') : (netNote ? 'Status: ' + netNote : 'Ready. Waiting for friends to open the link.');
+    }
+    pjHooks.push(refresh);
+    btn.addEventListener('click', function () {
+      var open = panel.style.display !== 'block';
+      panel.style.display = open ? 'block' : 'none';
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        info.style.display = 'none'; infoBtn.setAttribute('aria-expanded', 'false');
+        if (!inClaude) pjStart(null);                  // only go online once the player asks to invite someone
+        refresh();
+      }
+      btn.blur();
+    });
+    infoBtn.addEventListener('click', function () { panel.style.display = 'none'; btn.setAttribute('aria-expanded', 'false'); });
+    if (navigator.share) shareBtn.style.display = '';
+    function say(t) { statusEl.textContent = t; }
+    function fallbackCopy() { linkEl.focus(); linkEl.select(); try { return document.execCommand('copy'); } catch (e) { return false; } }
+    copyBtn.addEventListener('click', function () {
+      if (!linkEl.value) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(linkEl.value).then(function () { say('Link copied. Paste it to your friend.'); },
+          function () { say(fallbackCopy() ? 'Link copied. Paste it to your friend.' : 'Select the link and copy it.'); });
+      } else say(fallbackCopy() ? 'Link copied. Paste it to your friend.' : 'Select the link and copy it.');
+    });
+    shareBtn.addEventListener('click', function () {
+      if (linkEl.value) navigator.share({ title: 'Mage Mania', text: 'Join me in Mage Mania!', url: linkEl.value }).catch(function () {});
+    });
+    var j = null;                                      // opened from an invite link: join straight away
+    try { j = new URLSearchParams(location.search).get('join'); } catch (e) {}
+    if (j && pjValidId(j) && !inClaude) pjStart(j);
+  })();
   var HP_MAX = 200, hp = HP_MAX, hpEl = document.getElementById('hp');
   var hbFill = document.querySelector('#hpbar .fill'), hbLag = document.querySelector('#hpbar .lag'), hbTxt = document.querySelector('#hpbar .txt');
   function showHp() {
@@ -1327,7 +1517,7 @@
     if (now - hudTick > 500) {
       hudTick = now; showAbility();
       if (room && room.connected()) netEl.innerHTML = '<b>Online:</b> ' + room.peers().length + ' player(s) here';
-      else netEl.innerHTML = '<b>Solo</b> – share the link so others can join';
+      else netEl.innerHTML = '<b>Solo</b> – ' + (netNote || 'press Invite friend to play together');
     }
 
     var hs = Math.sqrt(mvx * mvx + mvz * mvz);
