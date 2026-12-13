@@ -33,6 +33,19 @@
     font: 700 15px/1 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--hud-fg); background: var(--hud-bg);
     border: 1px solid rgba(128,128,128,0.5); border-radius: 8px; padding: 8px 14px; pointer-events: none;
   }
+  #sb {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 15; display: none; pointer-events: none;
+    width: min(620px, calc(100vw - 24px)); box-sizing: border-box; padding: 16px 18px; border-radius: 14px;
+    color: var(--hud-fg); background: var(--hud-bg); border: 1px solid rgba(128,128,128,0.5);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  #sb h2 { margin: 0 0 8px; font-size: 16px; }
+  #sb table { width: 100%; border-collapse: collapse; }
+  #sb th, #sb td { padding: 5px 6px; text-align: left; border-bottom: 1px solid rgba(128,128,128,0.25); }
+  #sb th.n, #sb td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  #sb tr.me td { font-weight: 700; }
+  #sb .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; }
+  #sb .hint { margin-top: 8px; font-size: 12px; opacity: 0.65; }
   #menu {
     position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; overflow-y: auto;
     background: rgba(0,0,0,0.55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); pointer-events: auto;
@@ -130,6 +143,9 @@
 <div id="flash"></div>
 <button id="hudToggle" type="button" aria-expanded="false" aria-controls="hud">Info &amp; controls<span class="arr">&#9662;</span></button>
 <div id="killHud">Kills: 0</div>
+<div id="sb"><h2>Scoreboard</h2>
+  <table><thead><tr><th>Player</th><th>Form</th><th class="n">Players KO'd</th><th class="n">Bots KO'd</th><th class="n">Deaths</th><th class="n">Best streak</th></tr></thead><tbody id="sbRows"></tbody></table>
+  <div class="hint">Hold Tab to show. Streak = players knocked out without going down yourself (bots don't count).</div></div>
 <div id="topRight"><button id="menuBtn" type="button" title="Menu (Esc or P)">Menu</button><button id="muteBtn" type="button" title="Sound on/off (M)">Sound: on</button><button id="inviteBtn" type="button" aria-expanded="false" aria-controls="invitePanel">Invite friend</button></div>
 <div id="invitePanel">
   <p><b>Play with a friend.</b> Give them your code, or type theirs below.</p>
@@ -150,7 +166,7 @@
     <h2>Scoreboard</h2>
     <table><thead><tr><th>Player</th><th>Form</th><th class="n">Kills</th></tr></thead><tbody id="menuScores"></tbody></table>
     <h2>Controls</h2>
-    <p><b>Keyboard:</b> WASD move · arrows look · Space jump · Shift sprint · F or click fire · E ability · Esc or P menu · M sound</p>
+    <p><b>Keyboard:</b> WASD move · arrows look · Space jump · Shift sprint · F or click fire · E ability · Tab scoreboard · Esc or P menu · M sound</p>
     <p><b>Controller:</b> sticks move and look · A jump · RT fire · LT ability · stick click or bumper sprint · Start menu</p>
     <p>Colours: <b>Fire</b> knockback and +30% damage · <b>Ice</b> freezes · <b>Poison</b> damage over time · <b>Void</b> leaves the target vulnerable for 3 s, so their next hit takes x1.5 (another void hit resets the timer).</p>
     <p>Dash goes the way you are moving. <b>Jetpack:</b> hold the ability button to climb (limited fuel, refills on the ground). Heal crosses cure poison. Brown chests give a random weapon, colour, ability and form, and you come back as a new form every time you go down.</p>
@@ -162,7 +178,7 @@
   <div id="hp"></div>
   <div id="bot"></div>
   <div>Left stick: move · Right stick: look · A: jump · RT: fire · LT: ability · Stick click / bumper: sprint</div>
-  <div>Keyboard: WASD + arrows + Space + Shift · F or click: fire · E: ability · Esc / P: menu · M: sound · Click to capture mouse · Chests give a random weapon, colour, ability and form</div>
+  <div>Keyboard: WASD + arrows + Space + Shift · F or click: fire · E: ability · Tab: scoreboard · Esc / P: menu · M: sound · Click to capture mouse · Chests give a random weapon, colour, ability and form</div>
 </div>
 
 <div id="hpbar"><div class="lag"></div><div class="fill"></div><div class="txt"></div></div>
@@ -441,12 +457,16 @@
     spawnShot(d.p, d.v, paletteColor(d.c), d.g, d.w, msg.peer, d.c);   // pass the colour index so others see the same element effect
   }
   function updateKillHud() { document.getElementById('killHud').textContent = 'Kills: ' + kills; }
-  function addKill() { kills++; updateKillHud(); sfx('kill'); }
-  function awardKill(by) {                         // by: 'me' / nothing (we did it) or another player's id (tell them)
-    if (!by || by === 'me') addKill();
-    else if (room) room.emit('kill', { by: by }).catch(function () {});
+  var pKills = 0, bKills = 0, deaths = 0, streak = 0, bestStreak = 0;     // scoreboard stats (streak counts players only)
+  function addKill(isBot) {
+    kills++; if (isBot) bKills++; else { pKills++; streak++; if (streak > bestStreak) bestStreak = streak; }
+    updateKillHud(); sfx('kill');
   }
-  function onKillMsg(msg) { var d = msg && msg.data; if (d && d.by && d.by === myPeerId()) addKill(); }
+  function awardKill(by) {                         // only bots call this; by: 'me' / nothing (we did it) or another player's id (tell them)
+    if (!by || by === 'me') addKill(true);
+    else if (room) room.emit('kill', { by: by, b: 1 }).catch(function () {});
+  }
+  function onKillMsg(msg) { var d = msg && msg.data; if (d && d.by && d.by === myPeerId()) addKill(!!d.b); }
   var PCOLORS = [0xff5252, 0xff9f1c, 0xffe14d, 0x6dd400, 0x18c9a0, 0x33b5ff, 0x7a6bff, 0xc15bff, 0xff63b8, 0xeeeeee];   // one per player
   var myU = Math.floor(Math.random() * PCOLORS.length), onlineSince = null, clockOff = 0;
   function myAge() { if (onlineSince === null) onlineSince = performance.now(); return (performance.now() - onlineSince) / 1000; }
@@ -517,7 +537,7 @@
     var x = num(d.p[0], 0), y = num(d.p[1], 0), z = num(d.p[2], 0);
     burst(x, y + 1, z, new THREE.Color(0xff7043), 3.5); sfx('ko', x, z);
     floatText('KO', x, y + 2.3, z, '#ff4d4d');
-    if (d.by && d.by === myPeerId()) addKill();    // we were the one who knocked them out
+    if (d.by && d.by === myPeerId()) addKill(false);    // we were the one who knocked them out
   }
   if (window.claude && claude.use) {       // running inside Claude: its built-in room
     claude.use('room').then(function (r) {
@@ -757,7 +777,7 @@
     lastSend = now;
     room.presence({ x: +pos.x.toFixed(2), y: +(pos.y - EYE).toFixed(2), z: +pos.z.toFixed(2), yaw: +yaw.toFixed(3), t: pc,
                     h: Math.max(0, Math.round(hp)), m: HP_MAX, f: freezeT > 0 ? 1 : 0, ps: poisonT > 0 ? poisonStacks : 0, vl: vulnT > 0 ? 1 : 0,
-                    a: +myAge().toFixed(1), n: Date.now(), u: myU, k: kills, j: jetOn ? 1 : 0 })
+                    a: +myAge().toFixed(1), n: Date.now(), u: myU, k: kills, j: jetOn ? 1 : 0, pk: pKills, bk: bKills, dt: deaths, bs: bestStreak })
       .catch(function () {});
   }
 
@@ -1740,6 +1760,35 @@
       else if (e.code === 'KeyP') { if (menuOpen) closeMenu(false); else openMenu(); }
     });
     setInterval(function () { if (menuOpen) renderScores(); }, 500);
+    // Tab: hold to see the stats board
+    var sbEl = document.getElementById('sb'), sbRows = document.getElementById('sbRows'), sbOn = false;
+    function renderBoard() {
+      var rows = [{ id: 'You', u: myU, t: pc, pk: pKills, bk: bKills, dt: deaths, bs: bestStreak, me: true }];
+      if (room) {
+        var l = room.peers();
+        for (var i = 0; i < l.length; i++) {
+          var p = l[i]; if (p.isMe) continue;
+          var s = p.presence || {}; if (typeof s.x !== 'number') continue;
+          rows.push({ id: 'Player ' + String(p.peer).slice(-4), u: typeof s.u === 'number' ? s.u | 0 : -1, t: typeof s.t === 'number' ? s.t | 0 : -1,
+                      pk: Math.max(0, num(s.pk, 0) | 0), bk: Math.max(0, num(s.bk, 0) | 0), dt: Math.max(0, num(s.dt, 0) | 0), bs: Math.max(0, num(s.bs, 0) | 0), me: false });
+        }
+      }
+      rows.sort(function (a, b) { return (b.pk - a.pk) || (b.bk - a.bk) || (a.dt - b.dt); });
+      while (sbRows.firstChild) sbRows.removeChild(sbRows.firstChild);
+      rows.forEach(function (r) {
+        var tr = document.createElement('tr'), td = cell(tr, ''); if (r.me) tr.className = 'me';
+        var dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = PCOLORS[r.u] !== undefined ? css(PCOLORS[r.u]) : '#888'; td.appendChild(dot);
+        td.appendChild(document.createTextNode(r.id + (r.me ? ' (you)' : '')));
+        cell(tr, CLASSES[r.t] ? CLASSES[r.t].name : '?');
+        cell(tr, String(r.pk), 'n'); cell(tr, String(r.bk), 'n'); cell(tr, String(r.dt), 'n'); cell(tr, String(r.bs), 'n');
+        sbRows.appendChild(tr);
+      });
+    }
+    function showBoard(on) { if (on === sbOn) return; sbOn = on; sbEl.style.display = on ? 'block' : 'none'; if (on) renderBoard(); }
+    window.addEventListener('keydown', function (e) { if (e.code === 'Tab') { e.preventDefault(); if (!menuOpen) showBoard(true); } });
+    window.addEventListener('keyup', function (e) { if (e.code === 'Tab') { e.preventDefault(); showBoard(false); } });
+    window.addEventListener('blur', function () { showBoard(false); });
+    setInterval(function () { if (sbOn) renderBoard(); }, 250);
     setTimeout(renderScores, 0);                  // after the whole script has loaded (it needs CLASSES, which is defined further down)
   })();
   var HP_MAX = 200, hp = HP_MAX, hpEl = document.getElementById('hp');
@@ -1767,7 +1816,7 @@
     if (room && src && src !== 'me' && a > 0) room.emit('dmg', { to: src, n: a, k: label && label.indexOf('poison') === 0 ? 'poison' : '', x: label && label.indexOf('x1.5') >= 0 ? 1 : 0 }).catch(function () {});
     var died = false;
     if (hp <= 0) {                                   // down: back to a random corner with full health
-      died = true; sfx('down');
+      died = true; sfx('down'); deaths++; streak = 0;
       var by = (performance.now() - lastAtkT < 15000) ? lastAtk : null; lastAtk = null;
       if (room) room.emit('ko', { p: [+pos.x.toFixed(2), +(pos.y - EYE).toFixed(2), +pos.z.toFixed(2)], by: by }).catch(function () {});
       hp = HP_MAX; velY = 0; mvx = 0; mvz = 0;
