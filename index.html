@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Movement Test</title>
-<meta name="claude:search" content="A bare-bones multiplayer first-person 3D movement prototype. Walk, look, jump and lob grenades, fire rockets, send out an expanding ring wave and use double jump, dash or teleport abilities, and pick projectile colours, and watch shots burst on walls, players and the floor, inside a dimly lit rectangular figure-eight arena with two rooms and a crossing corridor, shoot patrolling wizard target bots (a penguin, a gnome and a jack-in-the-box) to test damage and element effects (poison, ice, fire), collect shrinking green heal crosses and purple loot chests that randomize your weapon, colour, ability and body (gnome, penguin or jack-in-the-box, each with its own size, health and sprint stamina), while seeing other people who have the page open as little wizard characters. Works with a gamepad or keyboard and mouse. Resembles a simple shared sandbox or netcode test scene.">
+<meta name="claude:search" content="A bare-bones multiplayer first-person 3D movement prototype. Walk, look, jump and lob grenades, fire rockets, send out an expanding ring wave and use double jump, dash or teleport abilities, and pick projectile colours, and watch shots burst on walls, players and the floor, inside a dimly lit rectangular figure-eight arena with two rooms and a crossing corridor, shoot patrolling wizard target bots (a penguin, a gnome, a jack-in-the-box and a T-Rex) to test damage and element effects (poison, ice, fire), collect shrinking green heal crosses and purple loot chests that randomize your weapon, colour, ability and body (gnome, penguin or jack-in-the-box, each with its own size, health and sprint stamina), while seeing other people who have the page open as little wizard characters. Works with a gamepad or keyboard and mouse. Resembles a simple shared sandbox or netcode test scene.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
   :root { box-sizing: border-box; --hud-bg: rgba(255,255,255,0.8); --hud-fg: #1a1d24; --bg: #dfe3ea; }
@@ -49,7 +49,10 @@
   #menu button:hover { border-color: rgba(128,128,128,0.9); }
   #menu button.big { width: 100%; padding: 15px; font-size: 18px; background: #4d7cff; color: #fff; border-color: #4d7cff; }
   #menu .row { display: flex; gap: 8px; margin-top: 8px; }
-  #menu .row button { flex: 1; }
+  #menu .row button { flex: 0 0 auto; }
+  #menu .row button:only-child { flex: 1; }
+  #menu input { flex: 1; min-width: 0; font: 14px/1 system-ui, sans-serif; padding: 11px; border-radius: 8px; color: var(--hud-fg);
+    background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.5); text-transform: uppercase; letter-spacing: 0.12em; }
   #menu table { width: 100%; border-collapse: collapse; }
   #menu td, #menu th { padding: 5px 6px; text-align: left; border-bottom: 1px solid rgba(128,128,128,0.25); }
   #menu th { font-size: 12px; opacity: 0.7; font-weight: 600; }
@@ -129,8 +132,9 @@
 <div id="killHud">Kills: 0</div>
 <div id="topRight"><button id="menuBtn" type="button" title="Menu (Esc or P)">Menu</button><button id="muteBtn" type="button" title="Sound on/off (M)">Sound: on</button><button id="inviteBtn" type="button" aria-expanded="false" aria-controls="invitePanel">Invite friend</button></div>
 <div id="invitePanel">
-  <p><b>Play with a friend.</b> Send them this link. When they open it, you both appear in the same arena.</p>
-  <div class="row"><input id="inviteLink" type="text" readonly aria-label="Invite link"><button id="inviteCopy" type="button">Copy</button><button id="inviteShare" type="button" style="display:none">Share</button></div>
+  <p><b>Play with a friend.</b> Give them your code, or type theirs below.</p>
+  <div class="row"><input id="inviteLink" type="text" readonly aria-label="Your invite code" placeholder="Getting your code…"><button id="inviteCopy" type="button">Copy</button></div>
+  <div class="row" style="margin-top:6px"><input id="inviteJoin" type="text" aria-label="Friend's code" placeholder="Friend's code" maxlength="40" autocomplete="off"><button id="inviteJoinBtn" type="button">Join</button></div>
   <p class="stat" id="inviteStatus"></p>
   <p class="note">Connects browser to browser (WebRTC via PeerJS). Keep this tab open while friends are playing. Some strict networks can block direct connections.</p>
 </div>
@@ -138,13 +142,18 @@
   <div class="card">
     <h1>Mage Mania</h1>
     <button id="menuPlay" class="big" type="button">Play</button>
-    <div class="row"><button id="menuInvite" type="button">Invite friend</button><button id="menuSound" type="button">Sound: on</button></div>
+    <div class="row"><button id="menuSound" type="button">Sound: on</button></div>
+    <h2>Play with friends</h2>
+    <div class="row"><button id="menuGetCode" type="button">Get my code</button><input id="menuCode" type="text" readonly aria-label="Your invite code" placeholder="Your code"><button id="menuCopyCode" type="button">Copy</button></div>
+    <div class="row"><input id="menuJoinInput" type="text" aria-label="Friend's code" placeholder="Friend's code" maxlength="40" autocomplete="off"><button id="menuJoinBtn" type="button">Join</button></div>
+    <p id="menuNet"></p>
     <h2>Scoreboard</h2>
     <table><thead><tr><th>Player</th><th>Form</th><th class="n">Kills</th></tr></thead><tbody id="menuScores"></tbody></table>
     <h2>Controls</h2>
     <p><b>Keyboard:</b> WASD move · arrows look · Space jump · Shift sprint · F or click fire · E ability · Esc or P menu · M sound</p>
     <p><b>Controller:</b> sticks move and look · A jump · RT fire · LT ability · stick click or bumper sprint · Start menu</p>
-    <p>Dash goes the way you are moving. Heal crosses cure poison. Chests give a random weapon, colour, ability and form, and you come back as a new form every time you go down.</p>
+    <p>Colours: <b>Fire</b> knockback and +30% damage · <b>Ice</b> freezes · <b>Poison</b> damage over time · <b>Void</b> leaves the target vulnerable for 3 s, so their next hit takes x1.5 (another void hit resets the timer).</p>
+    <p>Dash goes the way you are moving. <b>Jetpack:</b> hold the ability button to climb (limited fuel, refills on the ground). Heal crosses cure poison. Brown chests give a random weapon, colour, ability and form, and you come back as a new form every time you go down.</p>
   </div>
 </div>
 <div id="hud">
@@ -470,16 +479,14 @@
     if (!Array.isArray(a) || msg.peer !== hostId() || botHost()) return;
     for (var i = 0; i < bots.length && i < a.length; i++) {
       var r = a[i]; if (!Array.isArray(r) || r.length < 9) continue;
-      bots[i].snap = { x: num(r[0], 0), y: num(r[1], 0), z: num(r[2], 0), r: num(r[3], 0), hp: num(r[4], 0), al: r[5] === 1, f: r[6] === 1, s: num(r[7], 0), w: r[8] === 1 };
+      bots[i].snap = { x: num(r[0], 0), y: num(r[1], 0), z: num(r[2], 0), r: num(r[3], 0), hp: num(r[4], 0), al: r[5] === 1, f: r[6] === 1, s: num(r[7], 0), w: r[8] === 1, v: r[9] === 1, fresh: true };
     }
   }
   function onBotHitMsg(msg) {                      // another player hit a bot: only the host applies it
     var d = msg && msg.data;
     if (!d || !botHost()) return;
     var b = bots[d.i | 0]; if (!b) return;
-    b.lastHit = msg.peer;
-    damageBot(b, Math.max(0, Math.min(150, num(d.n, 0))), String(d.l || 'hit').slice(0, 20));
-    statusBot(b, d.ci | 0, num(d.dx, 0), num(d.dz, 0));
+    applyBotHit(b, Math.max(0, Math.min(250, num(d.n, 0))), String(d.l || 'hit').slice(0, 20), d.ci | 0, num(d.dx, 0), num(d.dz, 0), msg.peer);
   }
   function onTakeMsg(msg) {                        // another player picked up a heal cross / chest: it's gone for everyone
     var d = msg && msg.data; if (!d) return;
@@ -487,9 +494,9 @@
     var map = d.t === 'h' ? healBoxes : d.t === 'l' ? lootBoxes : null; if (!map) return;
     var b = map[k];
     if (d.t === 'h') healTaken[k] = true; else lootTaken[k] = true;
-    if (b && b.userData) { burst(b.userData.x, 1, b.userData.z, new THREE.Color(d.t === 'h' ? 0x33ff77 : 0xb04dff), 1.5); sfx('pop', b.userData.x, b.userData.z); }
+    if (b && b.userData) { burst(b.userData.x, 1, b.userData.z, new THREE.Color(d.t === 'h' ? 0x33ff77 : 0xc98a4b), 1.5); sfx('pop', b.userData.x, b.userData.z); }
   }
-  function regNet(r) { r.on('shot', onShotMsg); r.on('dmg', onDmgMsg); r.on('ko', onKoMsg); r.on('kill', onKillMsg); r.on('bots', onBotsMsg); r.on('bhit', onBotHitMsg); r.on('take', onTakeMsg); }
+  function regNet(r) { r.on('shot', onShotMsg); r.on('dmg', onDmgMsg); r.on('ko', onKoMsg); r.on('kill', onKillMsg); r.on('bots', onBotsMsg); r.on('bhit', onBotHitMsg); r.on('fx', onFxMsg); r.on('take', onTakeMsg); }
   function myPeerId() {
     if (!room) return null;
     var l = room.peers();
@@ -502,7 +509,7 @@
     var av = avatars[msg.peer];
     if (!av) return;
     sfx('hit', av.position.x, av.position.z);
-    floatText('-' + Math.round(num(d.n, 0)), av.position.x, av.position.y + av.userData.h + 0.9, av.position.z, d.k === 'poison' ? '#4dff88' : '#ffe066');
+    floatText('-' + Math.round(num(d.n, 0)) + (d.x ? ' ×1.5' : ''), av.position.x, av.position.y + av.userData.h + 0.9, av.position.z, d.x ? '#d9a6ff' : d.k === 'poison' ? '#4dff88' : '#ffe066');
   }
   function onKoMsg(msg) {                  // someone went down: burst + KO text where they fell
     var d = msg && msg.data;
@@ -529,7 +536,7 @@
   var PJ_ICE = [                           // STUN only. For players behind strict NATs add a TURN server here, e.g. { urls: 'turn:HOST:3478', username: 'u', credential: 'p' }
     { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }
   ];
-  var pj = null, pjStarting = false, pjListeners = {}, pjHooks = [];
+  var pj = null, pjStarting = false, pjListeners = {}, pjHooks = [], pendingJoin = null;
   function pjChanged() { for (var i = 0; i < pjHooks.length; i++) { try { pjHooks[i](); } catch (e) {} } }
   function pjRandomId() { var a = 'abcdefghjkmnpqrstuvwxyz23456789', s = 'mm-'; for (var i = 0; i < 6; i++) s += a.charAt(Math.floor(Math.random() * a.length)); return s; }
   function pjValidId(id) { return typeof id === 'string' && /^[A-Za-z0-9_-]{3,64}$/.test(id); }
@@ -602,8 +609,19 @@
     connected: function () { return !!pj && pj.open; }
   };
   regNet(pjRoom);
+  function toCode(id) { return String(id).replace(/^mm-/, '').toUpperCase(); }          // 'mm-k3x9pq' -> 'K3X9PQ'
+  function parseCode(text) {                       // accepts a code (any case), 'mm-xxxxxx', or a full invite link
+    var t = String(text || '').trim(), m = /[?&]join=([^&#\s]+)/.exec(t);
+    if (m) t = m[1];
+    t = t.toLowerCase().replace(/^mm-?/, '').replace(/[^a-z0-9]/g, '');
+    return t.length === 6 ? 'mm-' + t : null;
+  }
+  function pjJoin(id) {                            // join the player with this id, going online first if we aren't yet
+    if (pj) { netNote = 'joining your friend…'; pjChanged(); pjDial(id); }
+    else pjStart(id);
+  }
   function pjStart(joinId) {              // go online: take a peer id and, if given, dial the player who invited us
-    if (pj || pjStarting) return;
+    if (pj || pjStarting) { if (joinId) pendingJoin = joinId; return; }
     pjStarting = true; netNote = 'connecting…'; pjChanged();
     ensurePeerLib(function (ok) {
       if (!ok) { pjStarting = false; netNote = 'could not load the multiplayer library'; pjChanged(); return; }
@@ -615,7 +633,8 @@
         var st = { peer: peer, id: id, open: false, conns: {}, states: {}, dialing: {}, me: null };
         peer.on('open', function () {
           st.open = true; pj = st; pjStarting = false; room = pjRoom; netNote = '';
-          if (joinId) { netNote = 'joining your friend…'; pjDial(joinId); }
+          var jid = joinId || pendingJoin; pendingJoin = null;
+          if (jid) { netNote = 'joining your friend…'; pjDial(jid); }
           pjChanged();
         });
         peer.on('connection', function (c) { c._dialer = c.peer; pjWire(c); });
@@ -625,7 +644,7 @@
           if (type === 'unavailable-id' && !st.open && tries++ < 4) { try { peer.destroy(); } catch (e) {} create(); return; }
           if (type === 'peer-unavailable') {
             var m = /peer\s+(\S+)/.exec(err.message || ''); if (m && pj) delete pj.dialing[m[1]];
-            netNote = "couldn't reach your friend (they may have left, or the link is old)";
+            netNote = "couldn't find a player with that code (they may have left)";
           } else if (type === 'network' || type === 'server-error' || type === 'socket-error' || type === 'socket-closed') netNote = 'could not reach the PeerJS server';
           else netNote = 'connection problem (' + type + ')';
           if (!st.open) pjStarting = false;
@@ -722,7 +741,8 @@
           au.barFill.scale.x = Math.max(0.001, f); au.barFill.position.x = -0.6 * (1 - f);
           au.barFillMat.color.setHex(f > 0.5 ? 0x4dff88 : f > 0.25 ? 0xffe066 : 0xff4d4d);
         }
-        var tint = (s.f === 1) ? 0x6ab0ff : (num(s.ps, 0) > 0) ? 0x6aff8a : au.baseTint;   // blue = frozen, green = poisoned
+        var tint = (s.f === 1) ? 0x6ab0ff : (s.vl === 1) ? 0xb04dff : (num(s.ps, 0) > 0) ? 0x6aff8a : au.baseTint;   // blue = frozen, purple = vulnerable, green = poisoned
+        if (s.j === 1) for (var jr = 0; jr < 2; jr++) addPart(fxSph, jr ? 0xffb020 : 0xff6a3d, av.position.x + rnd(-0.15, 0.15), av.position.y + 0.35, av.position.z + rnd(-0.15, 0.15), rnd(-0.6, 0.6), rnd(-4, -2), rnd(-0.6, 0.6), 6, 0.35, rnd(0.07, 0.12), {});
         if (tint !== au.curTint) { au.curTint = tint; au.tintMat.color.setHex(tint); au.tintMat.emissive.setHex(tint); }
       }
     }
@@ -736,8 +756,8 @@
     if (!room || now - lastSend < 50) return;
     lastSend = now;
     room.presence({ x: +pos.x.toFixed(2), y: +(pos.y - EYE).toFixed(2), z: +pos.z.toFixed(2), yaw: +yaw.toFixed(3), t: pc,
-                    h: Math.max(0, Math.round(hp)), m: HP_MAX, f: freezeT > 0 ? 1 : 0, ps: poisonT > 0 ? poisonStacks : 0,
-                    a: +myAge().toFixed(1), n: Date.now(), u: myU, k: kills })
+                    h: Math.max(0, Math.round(hp)), m: HP_MAX, f: freezeT > 0 ? 1 : 0, ps: poisonT > 0 ? poisonStacks : 0, vl: vulnT > 0 ? 1 : 0,
+                    a: +myAge().toFixed(1), n: Date.now(), u: myU, k: kills, j: jetOn ? 1 : 0 })
       .catch(function () {});
   }
 
@@ -781,9 +801,9 @@
       src.start(t); src.stop(t + dur + 0.05);
     }
     var S = {                                         // each sound: (o = { v: volume, pan }, k = variant such as the colour index)
-      bomb:    function (o, k) { var d = [1, 1.3, 0.8][k | 0] || 1; tone('triangle', 520 * d, 120, 0.22, 0.5, 0, o); noise(0.08, 0.25, 'highpass', 2000, 800, 0, o); },
-      rocket:  function (o, k) { var d = [1, 1.3, 0.8][k | 0] || 1; noise(0.45, 0.5, 'bandpass', 400 * d, 2500 * d, 0, o); tone('sawtooth', 110, 60, 0.3, 0.25, 0, o); },
-      ring:    function (o, k) { var d = [1, 1.3, 0.8][k | 0] || 1; tone('sine', 220 * d, 660 * d, 0.3, 0.5, 0, o); tone('sine', 660 * d, 220 * d, 0.3, 0.3, 0.28, o); },
+      bomb:    function (o, k) { var d = [1, 1.3, 0.8, 0.6][k | 0] || 1; tone('triangle', 520 * d, 120, 0.22, 0.5, 0, o); noise(0.08, 0.25, 'highpass', 2000, 800, 0, o); },
+      rocket:  function (o, k) { var d = [1, 1.3, 0.8, 0.6][k | 0] || 1; noise(0.45, 0.5, 'bandpass', 400 * d, 2500 * d, 0, o); tone('sawtooth', 110, 60, 0.3, 0.25, 0, o); },
+      ring:    function (o, k) { var d = [1, 1.3, 0.8, 0.6][k | 0] || 1; tone('sine', 220 * d, 660 * d, 0.3, 0.5, 0, o); tone('sine', 660 * d, 220 * d, 0.3, 0.3, 0.28, o); },
       boom:    function (o) { noise(0.5, 0.9, 'lowpass', 1800, 80, 0, o); tone('sine', 120, 35, 0.4, 0.8, 0, o); },
       pop:     function (o) { noise(0.25, 0.6, 'lowpass', 1500, 120, 0, o); tone('sine', 150, 50, 0.2, 0.5, 0, o); },
       thud:    function (o) { tone('sine', 110, 45, 0.15, 0.5, 0, o); },
@@ -792,6 +812,7 @@
       jump:    function (o) { tone('sine', 280, 560, 0.14, 0.35, 0, o); },
       airjump: function (o) { tone('sine', 400, 900, 0.16, 0.35, 0, o); tone('triangle', 800, 1200, 0.1, 0.15, 0.03, o); },
       dash:    function (o) { noise(0.3, 0.55, 'bandpass', 600, 3000, 0, o); },
+      jet:     function (o) { noise(0.14, 0.3, 'bandpass', 700, 1500, 0, o); tone('sawtooth', 90, 70, 0.12, 0.12, 0, o); },
       tele:    function (o) { tone('sawtooth', 200, 1600, 0.35, 0.3, 0, o); tone('sine', 1600, 3200, 0.15, 0.2, 0.3, o); },
       freeze:  function (o) { tone('sine', 1760, 1320, 0.35, 0.3, 0, o); tone('sine', 2349, 1760, 0.3, 0.2, 0.06, o); tone('triangle', 3136, 2000, 0.25, 0.12, 0.12, o); },
       poison:  function (o) { tone('sine', 300, 150, 0.25, 0.35, 0, o); tone('sine', 380, 190, 0.2, 0.25, 0.1, o); },
@@ -801,6 +822,7 @@
       loot:    function (o) { tone('triangle', 392, 392, 0.1, 0.35, 0, o); tone('triangle', 523, 523, 0.1, 0.35, 0.08, o); tone('triangle', 659, 659, 0.1, 0.35, 0.16, o); tone('triangle', 1047, 1047, 0.3, 0.35, 0.24, o); tone('sine', 2093, 2093, 0.25, 0.12, 0.26, o); },
       down:    function (o) { tone('sawtooth', 400, 60, 0.7, 0.45, 0, o); noise(0.5, 0.4, 'lowpass', 1500, 100, 0, o); },
       kill:    function (o) { tone('square', 660, 660, 0.08, 0.3, 0, o); tone('square', 990, 990, 0.18, 0.3, 0.08, o); },
+      orb:     function (o, k) { tone('sine', 90, 55, 0.6, 0.55, 0, o); tone('sawtooth', 200, 80, 0.5, 0.2, 0, o); noise(0.5, 0.3, 'lowpass', 900, 200, 0, o); },
       ko:      function (o) { tone('square', 500, 100, 0.35, 0.3, 0, o); noise(0.2, 0.4, 'lowpass', 2000, 200, 0, o); }
     };
     function play(name, x, z, k) {                    // x, z: where it happened (omit for sounds on the player); k: variant
@@ -826,12 +848,12 @@
   function sfx(name, x, z, k) { AUDIO.play(name, x, z, k); }
   ['mousedown', 'touchstart', 'keydown'].forEach(function (ev) { window.addEventListener(ev, function () { AUDIO.unlock(); }, { passive: true }); });
   document.getElementById('muteBtn').addEventListener('click', function () { AUDIO.toggle(); this.blur(); });
-  window.addEventListener('keydown', function (e) { if (e.code === 'KeyM' && !e.repeat) AUDIO.toggle(); });
+  window.addEventListener('keydown', function (e) { if (e.code === 'KeyM' && !e.repeat && !(e.target && e.target.tagName === 'INPUT')) AUDIO.toggle(); });
   AUDIO.refresh();
 
   // ---------- Lob projectiles ----------
   var shots = [];
-  var shotGeo = new THREE.SphereGeometry(0.25, 12, 8);
+  var shotGeo = new THREE.SphereGeometry(0.25, 12, 8), orbGeo = new THREE.SphereGeometry(0.7, 20, 14);
   function spawnShot(p, v, color, g, w, owner, ci) {
     if (shots.length > 60) { var old = shots.shift(); scene.remove(old.mesh); old.mesh.material.dispose(); }
     var P = [num(p[0], 0), num(p[1], 1), num(p[2], 0)];
@@ -839,12 +861,14 @@
     var sp = Math.sqrt(V[0]*V[0] + V[1]*V[1] + V[2]*V[2]);
     if (sp > 40) { var f = 40 / sp; V = [V[0]*f, V[1]*f, V[2]*f]; }   // never trust the wire
     var G = Math.max(0, Math.min(30, num(g, 20)));
-    var rocket = (w === 1);
-    sfx(rocket ? 'rocket' : 'bomb', P[0], P[2], ci);
-    var mesh = new THREE.Mesh(rocket ? rocketGeo : shotGeo, new THREE.MeshBasicMaterial({ color: color }));
+    var rocket = (w === 1), orb = (w === 3);
+    sfx(orb ? 'orb' : rocket ? 'rocket' : 'bomb', P[0], P[2], ci);
+    var mesh = new THREE.Mesh(orb ? orbGeo : rocket ? rocketGeo : shotGeo, new THREE.MeshBasicMaterial({ color: color, transparent: orb, opacity: orb ? 0.85 : 1 }));
     mesh.position.set(P[0], P[1], P[2]);
     scene.add(mesh);
-    shots.push({ mesh: mesh, g: G, rocket: rocket, color: color, owner: owner || 'me', dmg: rocket ? 67 : 50, ci: ci | 0, v: new THREE.Vector3(V[0], V[1], V[2]) });
+    var cidx = ci | 0;
+    shots.push({ mesh: mesh, g: G, rocket: rocket, orb: orb, sr: orb ? 4.5 : rocket ? 3 : 2, gr: orb ? 0.6 : 0, fxs: orb ? 2.8 : rocket ? 1.9 : 1, color: color, owner: owner || 'me',
+                 dmg: (orb ? 130 : rocket ? 67 : 50) * (COLOR_DMG[cidx] || 1), ci: cidx, v: new THREE.Vector3(V[0], V[1], V[2]) });
   }
   function updateShots(dt) {
     for (var i = shots.length - 1; i >= 0; i--) {
@@ -852,6 +876,7 @@
       s.v.y -= s.g * dt;
       s.mesh.position.addScaledVector(s.v, dt);
       if (s.rocket) s.mesh.lookAt(s.mesh.position.clone().add(s.v));
+      if (s.orb) s.mesh.scale.setScalar(1 + Math.sin(performance.now() * 0.012) * 0.08);   // throbs as it drifts
       if (s.mesh.position.y <= 0.25) { scene.remove(s.mesh); s.mesh.material.dispose(); shots.splice(i, 1); }
     }
   }
@@ -860,8 +885,10 @@
   var COLORS = [
     { name: 'Red', hex: 0xff4d4d },
     { name: 'Blue', hex: 0x4d9bff },
-    { name: 'Green', hex: 0x4dff88 }
+    { name: 'Green', hex: 0x4dff88 },
+    { name: 'Void', hex: 0xb04dff }
   ];
+  var COLOR_DMG = [1.3, 1, 1, 1];        // fire hits 30% harder; void marks the target (see VULN below)
   var colorIdx = 0;
   function paletteColor(i) {            // index comes off the wire: never trust it
     var e = COLORS[(i | 0)];
@@ -878,17 +905,22 @@
     tele:   svg('<path d="M12 18V5M6 11l6-6 6 6M6 22h12"/>'),
     fire:   svg('<path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-4-1-6 1-9.5z"/>'),
     ice:    svg('<path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5"/>'),
+    void:   svg('<circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>'),
+    orb:    svg('<circle cx="12" cy="12" r="8"/><circle cx="9.5" cy="9.5" r="2"/>'),
+    jet:    svg('<rect x="7" y="3" width="10" height="11" rx="2"/><path d="M9 14l-1 3h8l-1-3M12 17v5M10 20l2 2 2-2M4 7v6M20 7v6"/>'),
+    trex:   svg('<path d="M3 16l4-1 1-5 4-3h5l3 3v3l-4 1-1 3-3 1-2 3H7z"/><circle cx="16" cy="10" r="0.8"/><path d="M14 14l1 1.5 1-1.5"/>'),
     poison: svg('<path d="M12 3c3 4.5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-6.5 6-11z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2 2.5"/>'),
     gnome:  svg('<path d="M12 2l-6 9h12z"/><path d="M4.5 11h15"/><path d="M7 11.5c0 5.5 2 9.5 5 10.5 3-1 5-5 5-10.5"/>'),
     penguin: svg('<path d="M12 3c-4 0-6 4-6 9s2 9 6 9 6-4 6-9-2-9-6-9z"/><path d="M9 9l3 2.5L15 9M9 21l-1 1.5M15 21l1 1.5"/>'),
     box:    svg('<rect x="4" y="15" width="16" height="7"/><path d="M9 15c4-1.5-4-3 0-4.5s-4-3 0-4.5"/><circle cx="12" cy="4" r="2.5"/>')
   };
-  var KIT_WEAPONS = [{ label: 'Lob Bomb', icon: 'bomb' }, { label: 'Missile', icon: 'missile' }, { label: 'Wave', icon: 'wave' }];
-  var KIT_ABIL = [{ label: 'Extra Jump', icon: 'jump' }, { label: 'Dash', icon: 'dash' }, { label: 'Teleport Up', icon: 'tele' }];
+  var KIT_WEAPONS = [{ label: 'Lob Bomb', icon: 'bomb' }, { label: 'Missile', icon: 'missile' }, { label: 'Wave', icon: 'wave' }, { label: 'Big Orb', icon: 'orb' }];
+  var KIT_ABIL = [{ label: 'Extra Jump', icon: 'jump' }, { label: 'Dash', icon: 'dash' }, { label: 'Teleport Up', icon: 'tele' }, { label: 'Jetpack', icon: 'jet' }];
   var KIT_ELEM = [
-    { label: 'Fire', sub: 'Knockback', icon: 'fire', css: '#ff6a3d' },
+    { label: 'Fire', sub: 'Knockback, +30% dmg', icon: 'fire', css: '#ff6a3d' },
     { label: 'Ice', sub: 'Freezes 0.75s', icon: 'ice', css: '#4d9bff' },
-    { label: 'Poison', sub: 'Damage over time', icon: 'poison', css: '#4dff88' }
+    { label: 'Poison', sub: 'Damage over time', icon: 'poison', css: '#4dff88' },
+    { label: 'Void', sub: 'Next hit does x1.5', icon: 'void', css: '#b04dff' }
   ];
   var kit = { F: document.getElementById('kF'), W: document.getElementById('kW'), E: document.getElementById('kE'), A: document.getElementById('kA') };
   function kset(card, icon, label, css) {
@@ -904,8 +936,11 @@
   var ABILITIES = [
     { name: 'Extra jump', cd: 0.25 },
     { name: 'Dash', cd: 2 },
-    { name: 'Teleport up', cd: 4 }
+    { name: 'Teleport up', cd: 4 },
+    { name: 'Jetpack', cd: 0 }          // hold the ability button to fly: limited fuel that refills on the ground
   ];
+  var JET_MAX = 1.4, JET_ACC = 38, JET_VMAX = 6.5, JET_REGEN = 1.2;   // seconds of fuel, thrust (m/s2), top climb speed, refuel rate on the ground
+  var jetFuel = JET_MAX, jetOn = false, jetSfxT = 0;
   function showAbility() {
     if (kit.A._k === ability) return;
     kit.A._k = ability;
@@ -913,19 +948,20 @@
     kset(kit.A, K.icon, K.label, '#b04dff');
   }
   function useAbility() {
+    if (ability === 3) return;            // the jetpack works while the button is held (see the main loop)
     var sn = Math.sin(yaw), cs = Math.cos(yaw);
     if (ability === 0) {                 // extra jump: works in mid-air
       if (onGround || jumpsLeft <= 0) return;   // air only: 2 charges, refilled on touching the ground
-      velY = 9.5; onGround = false; jumpsLeft--; sfx('airjump');
+      abilityFxNet(0, pos.x, pos.y - EYE, pos.z, 0, 0, 0); velY = 9.5; onGround = false; jumpsLeft--; sfx('airjump');
     } else if (ability === 1) {          // dash: ~8m burst exactly where you're looking (up and down too)
       var cp = Math.cos(pitch), dx = -sn * cp, dy = Math.sin(pitch), dz = -cs * cp;
 
       var ml = Math.sqrt(inMX * inMX + inMZ * inMZ);
       if (ml > 0.2) dashDir.set((inMX * cs + inMZ * sn) / ml, 0, (-sn * inMX + cs * inMZ) / ml);   // dash the way you're moving
       else dashDir.set(dx, dy, dz);                                                              // standing still: where you're looking
-      dashT = 0.2; sfx('dash');
+      dashT = 0.2; sfx('dash'); abilityFxNet(1, pos.x, pos.y - EYE, pos.z, dashDir.x, dashDir.y, dashDir.z);
     } else {                             // teleport 15m straight up, then fall
-      pos.y += 15; velY = 0; onGround = false; sfx('tele');
+      abilityFxNet(2, pos.x, pos.y - EYE, pos.z, 0, 0, 0); pos.y += 15; velY = 0; onGround = false; sfx('tele'); abilityFx(2, pos.x, pos.y - EYE, pos.z, 0, 0, 0);
     }
     abilityCd = ABILITIES[ability].cd;
     showAbility();
@@ -935,29 +971,31 @@
   var WEAPONS = [
     { name: 'Bomb', speed: 12, lift: 9, g: 20, cd: 0.4, w: 0 },
     { name: 'Rocket', speed: 26, lift: 2, g: 4, cd: 1.1, w: 1, color: 0xff6a3d },
-    { name: 'Ring', cd: 4, w: 2, color: 0x5ad1ff }   // expanding quarter-ring, short range, long cooldown
+    { name: 'Ring', cd: 2, w: 2, color: 0x5ad1ff },  // expanding quarter-ring, short range
+    { name: 'Orb', speed: 8.4, lift: 1.5, g: 2, cd: 5.2, w: 3, color: 0xffffff }   // big slow orb: huge damage and splash, long cooldown
   ];
-  var RING_DMG = 60;                                   // was 100: waves are weaker now (and recharge in 4 s instead of 3)
+  var RING_DMG = 30;                                   // waves hit for half what they did, but recharge twice as fast and don't reach as far
   var rocketGeo = new THREE.BoxGeometry(0.2, 0.2, 0.9);
   // ---- Projectile collisions: ground, blocks, other players, and you (never the shooter) ----
-  function hitAt(x, y, z, owner) {
-    if (y <= 0.25) return 'ground';
+  function hitAt(x, y, z, owner, gr) {
+    gr = gr || 0;
+    if (y <= 0.25 + gr) return 'ground';
     if (owner === 'me') {
       for (var bi = 0; bi < bots.length; bi++) {
         var bt = bots[bi];
-        if (bt.alive && Math.abs(x - bt.x) < bt.rad && Math.abs(z - bt.z) < bt.rad && y > bt.y - 0.25 && y < bt.y + bt.h) { hitBotRef = bt; return 'bot'; }
+        if (bt.alive && Math.abs(x - bt.x) < bt.rad + gr && Math.abs(z - bt.z) < bt.rad + gr && y > bt.y - 0.25 - gr && y < bt.y + bt.h + gr) { hitBotRef = bt; return 'bot'; }
       }
     }
     for (var i = 0; i < WALLS.length; i++) {
       var c = WALLS[i];
-      if (x >= c[0] - 0.25 && x <= c[1] + 0.25 && z >= c[2] - 0.25 && z <= c[3] + 0.25 && y <= (c[4] || WALL_H)) return 'block';
+      if (x >= c[0] - 0.25 - gr && x <= c[1] + 0.25 + gr && z >= c[2] - 0.25 - gr && z <= c[3] + 0.25 + gr && y <= (c[4] || WALL_H)) return 'block';
     }
-    if (owner !== 'me' && Math.abs(x - pos.x) < CLASSES[pc].rad && Math.abs(z - pos.z) < CLASSES[pc].rad &&
-        y > pos.y - EYE - 0.25 && y < pos.y - EYE + CLASSES[pc].h) return 'me';
+    if (owner !== 'me' && Math.abs(x - pos.x) < CLASSES[pc].rad + gr && Math.abs(z - pos.z) < CLASSES[pc].rad + gr &&
+        y > pos.y - EYE - 0.25 - gr && y < pos.y - EYE + CLASSES[pc].h + gr) return 'me';
     for (var id in avatars) {
       if (id === owner) continue;
       var a = avatars[id].position, au2 = avatars[id].userData;
-      if (Math.abs(x - a.x) < au2.rad && Math.abs(z - a.z) < au2.rad && y > a.y - 0.25 && y < a.y + au2.h) return 'player';
+      if (Math.abs(x - a.x) < au2.rad + gr && Math.abs(z - a.z) < au2.rad + gr && y > a.y - 0.25 - gr && y < a.y + au2.h + gr) return 'player';
     }
     return null;
   }
@@ -1009,6 +1047,86 @@
       p.mat.opacity = p.op * (1 - k * k);
     }
   }
+
+  // ---- Ability visuals: dash whoosh, extra-jump air disc (a flip-reset style ring), teleport bubbles ----
+  var vfx = [];
+  var vfxBox = new THREE.BoxGeometry(1, 1, 1), vfxHex = new THREE.CircleGeometry(1, 6), vfxBub = new THREE.SphereGeometry(1, 16, 12), vfxTorus = new THREE.RingGeometry(0.78, 1, 40);
+  function vAdd(geo, color, op, life, x, y, z, upd) {
+    if (vfx.length > 120) { var old = vfx.shift(); scene.remove(old.mesh); old.mat.dispose(); }
+    var mat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide });
+    var mesh = new THREE.Mesh(geo, mat); mesh.position.set(x, y, z); scene.add(mesh);
+    var o = { mesh: mesh, mat: mat, t: 0, life: life, op: op, upd: upd }; vfx.push(o); return o;
+  }
+  function updateVfx(dt) {
+    for (var i = vfx.length - 1; i >= 0; i--) {
+      var o = vfx[i]; o.t += dt; var k = o.t / o.life;
+      if (k >= 1) { scene.remove(o.mesh); o.mat.dispose(); vfx.splice(i, 1); continue; }
+      o.upd(o, k, dt);
+    }
+  }
+  function abilityFx(kind, x, y, z, dx, dy, dz) {   // (x,y,z) = feet position; (dx,dy,dz) = dash direction
+    var i, a, o;
+    if (kind === 1) {                                // DASH: white speed streaks + shock rings left behind
+      var L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; dx /= L; dy /= L; dz /= L;
+      var hx = -dz, hz = dx, hl = Math.sqrt(hx * hx + hz * hz) || 1; hx /= hl; hz /= hl;          // sideways
+      var ux = -dy * dx, uy = hx * dz - hz * dx, uz = -dy * dz;                                    // roughly up (perpendicular to both)
+      var ul = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1; ux /= ul; uy /= ul; uz /= ul;
+      for (i = 0; i < 12; i++) {
+        a = Math.random() * 6.283; var r = rnd(0.5, 1.1), off = rnd(0.2, 2.2);
+        var px = x + dx * -off + (hx * Math.cos(a) + ux * Math.sin(a)) * r, py = y + 0.9 + dy * -off + (uy * Math.sin(a)) * r, pz = z + dz * -off + (hz * Math.cos(a) + uz * Math.sin(a)) * r;
+        o = vAdd(vfxBox, i % 3 ? 0xffffff : 0x9fe8ff, 0.8, rnd(0.25, 0.4), px, py, pz, function (o, k) {
+          o.mesh.scale.set(0.025, 0.025, o.len * (1 - k)); o.mat.opacity = o.op * (1 - k); o.mesh.position.x -= o.vx * 0.016; o.mesh.position.y -= o.vy * 0.016; o.mesh.position.z -= o.vz * 0.016;
+        });
+        o.len = rnd(1.4, 2.8); o.vx = dx * 6; o.vy = dy * 6; o.vz = dz * 6;
+        o.mesh.lookAt(px + dx, py + dy, pz + dz); o.mesh.scale.set(0.025, 0.025, o.len);
+      }
+      for (i = 0; i < 3; i++) {                      // expanding rings facing the dash direction = the "whoosh"
+        o = vAdd(vfxTorus, 0xcfefff, 0.7, 0.35 + i * 0.07, x - dx * (0.4 + i * 0.7), y + 0.9 - dy * (0.4 + i * 0.7), z - dz * (0.4 + i * 0.7), function (o, k) {
+          o.mesh.scale.setScalar(0.5 + k * 1.8); o.mat.opacity = o.op * (1 - k);
+        });
+        o.mesh.lookAt(x + dx, y + 0.9 + dy, z + dz);
+      }
+    } else if (kind === 0) {                         // EXTRA JUMP: a glowing hex disc + ring snaps out under your feet (like a flip reset)
+      o = vAdd(vfxHex, 0x7be8ff, 0.55, 0.55, x, y + 0.05, z, function (o, k) {
+        o.mesh.rotation.z += 7 * 0.016; o.mesh.scale.setScalar(0.35 + k * 0.9); o.mat.opacity = o.op * (1 - k * k);
+      }); o.mesh.rotation.x = -Math.PI / 2;
+      o = vAdd(vfxTorus, 0xffffff, 0.95, 0.5, x, y + 0.06, z, function (o, k) {
+        o.mesh.scale.setScalar(0.3 + k * 1.5); o.mat.opacity = o.op * (1 - k);
+      }); o.mesh.rotation.x = -Math.PI / 2;
+      o = vAdd(vfxTorus, 0x3fc8ff, 0.9, 0.7, x, y + 0.12, z, function (o, k) {
+        o.mesh.scale.setScalar(0.9 - k * 0.4); o.mesh.rotation.z -= 5 * 0.016; o.mat.opacity = o.op * (1 - k);
+      }); o.mesh.rotation.x = -Math.PI / 2;
+      for (i = 0; i < 6; i++) {                      // little sparks flicked outward
+        a = i * 1.047;
+        o = vAdd(vfxBox, 0xbff4ff, 0.9, 0.4, x, y + 0.1, z, function (o, k) {
+          o.mesh.position.x += o.vx * 0.016; o.mesh.position.z += o.vz * 0.016; o.mesh.position.y += 0.5 * 0.016; o.mat.opacity = o.op * (1 - k);
+        });
+        o.vx = Math.cos(a) * 3; o.vz = Math.sin(a) * 3; o.mesh.scale.set(0.06, 0.06, 0.06);
+      }
+    } else if (kind === 2) {                         // TELEPORT: a bubble pops open where you left, then little bubbles drift up from where you land
+      o = vAdd(vfxBub, 0x8fe3ff, 0.35, 0.6, x, y + 0.9, z, function (o, k) {
+        o.mesh.scale.setScalar(0.6 + k * 1.1); o.mat.opacity = o.op * (1 - k * k);
+      });
+      o = vAdd(vfxBub, 0xffffff, 0.2, 0.6, x, y + 0.9, z, function (o, k) {
+        o.mesh.scale.setScalar(0.45 + k * 1.3); o.mat.opacity = o.op * (1 - k);
+      });
+      for (i = 0; i < 10; i++) {
+        o = vAdd(vfxBub, 0xb8f0ff, 0.5, rnd(0.7, 1.2), x + rnd(-0.7, 0.7), y + rnd(0.2, 1.8), z + rnd(-0.7, 0.7), function (o, k) {
+          o.mesh.position.y += o.vy * 0.016; o.mesh.position.x += Math.sin(o.t * 6 + o.ph) * 0.01; o.mat.opacity = o.op * (1 - k * k);
+        });
+        o.vy = rnd(0.8, 1.8); o.ph = rnd(0, 6); o.mesh.scale.setScalar(rnd(0.06, 0.16));
+      }
+    }
+  }
+  function abilityFxNet(kind, x, y, z, dx, dy, dz) {    // show it here and tell everyone else
+    abilityFx(kind, x, y, z, dx, dy, dz);
+    if (room) room.emit('fx', { k: kind, p: [+x.toFixed(2), +y.toFixed(2), +z.toFixed(2)], d: [+dx.toFixed(2), +dy.toFixed(2), +dz.toFixed(2)] }).catch(function () {});
+  }
+  function onFxMsg(msg) {
+    var d = msg && msg.data; if (!d || msg.sameTab || !Array.isArray(d.p) || !Array.isArray(d.d)) return;
+    var k = d.k | 0; if (k < 0 || k > 2) return;
+    abilityFx(k, num(d.p[0], 0), num(d.p[1], 0), num(d.p[2], 0), num(d.d[0], 0), num(d.d[1], 0), num(d.d[2], 0));
+  }
   function elemFx(ci, x, y, z, sz, low, color) {
     var i, a, sp, n;
     if (ci === 2) {                                          // POISON: green burst, flying droplets, puddle on the floor
@@ -1047,9 +1165,20 @@
       addPart(fxRing, 0xffd27a, x, low ? 0.06 : y, z, 0, 0, 0, 0, 0.4, 0.6 * sz, { flat: true, grow: 8 * sz });
       var ddx = pos.x - x, ddy = pos.y - y, ddz = pos.z - z, dd = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
       shake = Math.max(shake, Math.max(0, 1 - dd / 16) * 0.3 * sz);
+    } else if (ci === 3) {                                   // VOID: dark core, particles sucked inward, shrinking rings
+      burst(x, y, z, 0x2a0a40, 1.6 * sz);
+      burst(x, y, z, 0xb04dff, 2.4 * sz);
+      n = Math.round(20 * sz);
+      for (i = 0; i < n; i++) {
+        a = Math.random() * 6.283; var rr = rnd(1.2, 2.6) * Math.sqrt(sz);
+        addPart(fxSph, i % 2 ? 0xb04dff : 0x6a1fb5, x + Math.cos(a) * rr, y + rnd(-0.3, 0.8), z + Math.sin(a) * rr, -Math.cos(a) * rr * 2.2, rnd(0.5, 2.5), -Math.sin(a) * rr * 2.2, 2, rnd(0.45, 0.7), rnd(0.07, 0.14), {});
+      }
+      addPart(fxRing, 0xd9a6ff, x, low ? 0.06 : y, z, 0, 0, 0, 0, 0.5, 2.2 * sz, { flat: true, grow: -0.85 });
+      addPart(fxRing, 0xb04dff, x, low ? 0.07 : y, z, 0, 0, 0, 0, 0.7, 3.2 * sz, { flat: true, grow: -0.9 });
+      if (low) addPart(fxDisc, 0x3a0f5c, x, 0.04, z, 0, 0, 0, 0, 1.6, 0.9 * sz, { flat: true, grow: 0.6, op: 0.6 });
     } else burst(x, y, z, color, sz > 1 ? 2.5 : 1.2);        // unknown colour index: plain burst
   }
-  // ---- Training bots: a penguin wizard and a gnome wizard patrol the figure-eight, take damage, show health + damage numbers ----
+  // ---- Training bots: a penguin, a gnome, a jack-in-the-box and a T-Rex (all in wizard hats) patrol the figure-eight, take damage, show health + damage numbers ----
   // They live on your screen only (there is no host), and only YOUR shots hurt them.
   var BOT_PATH = [[0, 2], [15, 2], [15, -34], [-12, -34], [-12, 2], [-12, 34], [12, 34], [12, 2]];
   var BOT_PATH_REV = BOT_PATH.slice().reverse();      // the gnome patrols the same route the other way round
@@ -1084,6 +1213,44 @@
       P.rotation.z = wsn * 0.2 * amp; P.rotation.y = Math.sin(b.walk * 0.5) * 0.08 * amp; P.position.y = Math.abs(wsn) * 0.06 * amp;
       footL.position.y = 0.03 + Math.max(0, wsn) * 0.14 * amp; footR.position.y = 0.03 + Math.max(0, -wsn) * 0.14 * amp;
       fl.rotation.z = 0.35 + wsn * 0.3 * amp; fr.rotation.z = -0.35 + wsn * 0.3 * amp;
+    };
+  }
+  function buildTrex(b) {                              // medium-sized T-Rex in a wizard hat
+    var P = b.model, skin = b.tintMat, belly = lam(0xe3e8a8, 0.15), white = lam(0xf5f5f0), black = new THREE.MeshBasicMaterial({ color: 0x000000 }), claw = lam(0xf5f5f0, 0.1);
+    var body = mk(new THREE.SphereGeometry(0.5, 16, 12), skin, P, 0, 0.78, 0.05); body.scale.set(0.82, 0.95, 1.25); body.rotation.x = -0.15;
+    var bel = mk(new THREE.SphereGeometry(0.5, 14, 10), belly, P, 0, 0.7, -0.14); bel.scale.set(0.6, 0.8, 1.0);
+    var tailG = new THREE.Group(); tailG.position.set(0, 0.78, 0.45); P.add(tailG);           // thick tail that wags
+    var tail = mk(new THREE.ConeGeometry(0.28, 1.0, 10), skin, tailG, 0, 0, 0.5); tail.rotation.x = Math.PI / 2;
+    for (var i = 0; i < 3; i++) mk(new THREE.ConeGeometry(0.06, 0.16, 6), lam(0x2b6b2a, 0.15), P, 0, 1.2 - i * 0.04, 0.2 + i * 0.22);   // back spikes
+    mk(new THREE.SphereGeometry(0.26, 12, 10), skin, P, 0, 1.0, -0.3);                         // neck
+    var H = new THREE.Group(); H.position.set(0, 1.18, -0.42); P.add(H);                       // head
+    var skull = mk(new THREE.SphereGeometry(0.3, 14, 10), skin, H, 0, 0, 0); skull.scale.set(0.9, 0.85, 1.15);
+    mk(new THREE.BoxGeometry(0.34, 0.18, 0.42), skin, H, 0, -0.07, -0.34);                     // upper snout
+    var jaw = new THREE.Group(); jaw.position.set(0, -0.14, -0.14); H.add(jaw);
+    mk(new THREE.BoxGeometry(0.3, 0.07, 0.4), skin, jaw, 0, 0, -0.2);                          // lower jaw (opens a little as it runs)
+    for (var t = 0; t < 4; t++) {
+      var tx = t % 2 ? 0.12 : -0.12, tz = -0.28 - Math.floor(t / 2) * 0.14;
+      var tooth = mk(new THREE.ConeGeometry(0.025, 0.07, 6), white, H, tx, -0.18, tz - 0.12); tooth.rotation.x = Math.PI;
+    }
+    mk(new THREE.SphereGeometry(0.045, 8, 6), black, H, -0.16, 0.08, -0.24);                   // eyes
+    mk(new THREE.SphereGeometry(0.045, 8, 6), black, H, 0.16, 0.08, -0.24);
+    var armL = mk(new THREE.BoxGeometry(0.07, 0.26, 0.07), skin, P, -0.3, 0.8, -0.35); armL.rotation.x = 0.5;    // tiny arms
+    var armR = mk(new THREE.BoxGeometry(0.07, 0.26, 0.07), skin, P, 0.3, 0.8, -0.35); armR.rotation.x = 0.5;
+    var legs = [-0.22, 0.22].map(function (x) {                                                // legs pivot at the hip
+      var g = new THREE.Group(); g.position.set(x, 0.5, 0.1); P.add(g);
+      mk(new THREE.BoxGeometry(0.22, 0.5, 0.28), skin, g, 0, -0.25, 0);
+      mk(new THREE.BoxGeometry(0.26, 0.08, 0.42), skin, g, 0, -0.46, -0.1);
+      for (var c = -1; c <= 1; c++) mk(new THREE.ConeGeometry(0.03, 0.08, 5), claw, g, c * 0.08, -0.46, -0.33).rotation.x = -Math.PI / 2;
+      return g;
+    });
+    var hat = new THREE.Group(); hat.position.set(0, 0.22, 0.02); hat.rotation.z = 0.12; H.add(hat);   // the same purple wizard hat
+    wizardHat(hat, 0.9, 0x5b2fb0);
+    return function (wsn, amp) {                       // stomping gait: legs swing, body bobs, tail wags, head and jaw bob
+      P.position.y = Math.abs(wsn) * 0.07 * amp; P.rotation.z = wsn * 0.06 * amp;
+      legs[0].rotation.x = wsn * 0.7 * amp; legs[1].rotation.x = -wsn * 0.7 * amp;
+      tailG.rotation.y = wsn * 0.45 * amp; H.rotation.x = Math.abs(wsn) * 0.06 * amp;
+      jaw.rotation.x = 0.05 + Math.abs(wsn) * 0.18 * amp;
+      armL.rotation.x = 0.5 + wsn * 0.3 * amp; armR.rotation.x = 0.5 - wsn * 0.3 * amp;
     };
   }
   function buildGnome(b) {
@@ -1215,7 +1382,7 @@
   function makeBot(c) {
     var b = { name: c.name, max: c.max, hp: c.max, x: c.spawn[0], y: 0, z: c.spawn[1], wp: c.spawn[2], path: c.path, speed: c.speed, walkRate: c.walkRate,
               rad: c.rad, h: c.h, R: c.R, barY: c.h + 0.45, barScale: c.barScale, tint: c.tint, spawn: c.spawn, alive: true, respawn: 0,
-              freeze: 0, poison: 0, stacks: 0, tick: 0, airborne: false, vy: 0, kx: 0, kz: 0, stuck: 0, route: null, repath: 0, walking: false, walk: 0, amp: 0, last: '' };
+              freeze: 0, poison: 0, stacks: 0, vuln: 0, tick: 0, airborne: false, vy: 0, kx: 0, kz: 0, stuck: 0, route: null, repath: 0, walking: false, walk: 0, amp: 0, last: '' };
     b.G = new THREE.Group(); b.model = new THREE.Group(); b.G.add(b.model);   // model rocks/bobs; G handles position + facing
     b.tintMat = lam(c.tint, 0.15);
     b.anim = c.build(b);
@@ -1229,11 +1396,12 @@
     bots.push(b);
     return b;
   }
-  // Penguin: tanky and slow. Gnome: shorter, faster, less health. Jack: in between.
+  // Penguin: tanky and slow. Gnome: shorter, faster, less health. Jack: in between. T-Rex: medium size, solid health, steady stomp.
   makeBot({ name: 'Penguin', max: 200, speed: 3, walkRate: 9, rad: 0.65, h: 2.05, R: 0.45, barScale: 1, tint: 0x2b3050, path: BOT_PATH, spawn: [0, 2, 1], build: buildPenguin });
   makeBot({ name: 'Gnome', max: 120, speed: 5.5, walkRate: 15, rad: 0.5, h: 1.45, R: 0.35, barScale: 0.8, tint: 0x2f7a3a, path: BOT_PATH_REV, spawn: [-12, 2, 5], build: buildGnome });
   // Jack-in-the-box: in between on size, health and speed; it hops along the penguin's route.
   makeBot({ name: 'Jack', max: 160, speed: 4, walkRate: 7, rad: 0.6, h: 1.85, R: 0.42, barScale: 0.9, tint: 0xe0a020, path: BOT_PATH, spawn: [15, 2, 2], build: buildJack });
+  makeBot({ name: 'T-Rex', max: 180, speed: 4.5, walkRate: 8, rad: 0.65, h: 1.8, R: 0.42, barScale: 0.95, tint: 0x3f8f3a, path: BOT_PATH_REV, spawn: [12, 2, 1], build: buildTrex });
   function showBot() {
     botEl.innerHTML = bots.map(function (b) {
       return '<b>' + b.name + ':</b> ' + (b.alive ? Math.max(0, Math.ceil(b.hp)) + '/' + b.max + ' HP' : 'down, respawning') + (b.last ? ' · last hit: ' + b.last : '');
@@ -1257,12 +1425,12 @@
       if (o.t >= 0.9) { scene.remove(o.sp); o.sp.material.map.dispose(); o.sp.material.dispose(); floaters.splice(i, 1); }
     }
   }
-  function damageBot(b, amount, label, col) {
+  function damageBot(b, amount, label, col, suffix) {
     if (!b.alive) return;
     amount = Math.round(amount);
     if (amount <= 0) return;
     b.hp -= amount; sfx('hit', b.x, b.z);
-    floatText('-' + amount, b.x, b.y + b.h + 0.75, b.z, col || '#ffe066');
+    floatText('-' + amount + (suffix || ''), b.x, b.y + b.h + 0.75, b.z, col || '#ffe066');
     if (b.hp <= 0) {
       b.alive = false; b.respawn = 3; b.G.visible = false; b.bar.visible = false; sfx('ko', b.x, b.z);
       awardKill(b.lastHit);
@@ -1275,16 +1443,16 @@
   // vs the 200 HP penguin: ring 100 (2 hits), bomb 50 (4 hits), rocket 67 (3 hits); bomb and rocket splash = 50% of a direct hit
   // (the 120 HP gnome goes down in 3 bombs / 2 rockets / 2 rings; the 160 HP jack in 4 bombs / 3 rockets / 2 rings)
   function applyShotDamage(s, hit, x, y, z) {
-    var sr = s.rocket ? 3 : 2;                       // your own explosions hurt you too if you stand next to them
+    var sr = s.sr;                                   // your own explosions hurt you too if you stand next to them
     var pdx = pos.x - x, pdy = pos.y - EYE + CLASSES[pc].h * 0.4 - y, pdz = pos.z - z;
     if (pdx * pdx + pdy * pdy + pdz * pdz < sr * sr) damagePlayer(s.dmg * 0.5);
     var direct = null;
-    if (hit === 'bot' && hitBotRef) { direct = hitBotRef; hitBot(direct, s.dmg, s.rocket ? 'rocket' : 'bomb', s.ci, s.v.x, s.v.z); }
+    if (hit === 'bot' && hitBotRef) { direct = hitBotRef; hitBot(direct, s.dmg, s.orb ? 'orb' : s.rocket ? 'rocket' : 'bomb', s.ci, s.v.x, s.v.z); }
     for (var i = 0; i < bots.length; i++) {
       var b = bots[i];
       if (b === direct || !b.alive) continue;
       var dx = b.x - x, dy = b.y + b.h * 0.45 - y, dz = b.z - z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      if (d < (s.rocket ? 3 : 2)) hitBot(b, s.dmg * 0.5, (s.rocket ? 'rocket' : 'bomb') + ' splash', s.ci, dx, dz);
+      if (d < s.sr) hitBot(b, s.dmg * 0.5, (s.orb ? 'orb' : s.rocket ? 'rocket' : 'bomb') + ' splash', s.ci, dx, dz);
     }
   }
   // Colour effects (on any damage a bot takes from you): blue = 0.75 s freeze, green = poison (2 dmg/s PER STACK; every green hit
@@ -1292,6 +1460,7 @@
   var POISON_MAX_STACKS = 10;
   function statusBot(b, ci, dx, dz) {
     if (!b.alive) return;
+    if (ci === 3) { b.vuln = 3; floatText('VULNERABLE', b.x, b.y + b.h + 1.3, b.z, '#d9a6ff'); }   // void: vulnerable for 3 s (another void hit resets the timer)
     if (ci !== 2) { b.poison = 0; b.stacks = 0; }   // a hit of any other colour cures the poison
     if (ci === 1) b.freeze = 0.75;
     else if (ci === 2) { if (b.poison <= 0) { b.tick = 1; b.stacks = 0; } b.poison = Infinity; b.stacks = Math.min(POISON_MAX_STACKS, b.stacks + 1); showBot(); }
@@ -1328,7 +1497,7 @@
       if (dist < 0.01 || Math.abs(dist - o.r) > 1.2) continue;         // the wave hasn't reached it (or passed it)
       if (vp.dot(o.f) / dist < 0.707) continue;                        // outside the 90 degree arc
       hs.push(b);
-      elemFx(o.ci, b.x, b.y + b.h * 0.5, b.z, 1, false, paletteColor(o.ci)); hitBot(b, RING_DMG, 'ring', o.ci, b.x - o.org.x, b.z - o.org.z);
+      elemFx(o.ci, b.x, b.y + b.h * 0.5, b.z, 1, false, paletteColor(o.ci)); hitBot(b, RING_DMG * (COLOR_DMG[o.ci] || 1), 'ring', o.ci, b.x - o.org.x, b.z - o.org.z);
     }
   }
   function updateBot(b, dt) {
@@ -1336,7 +1505,7 @@
     if (!b.alive) {
       b.respawn -= dt;
       if (b.respawn <= 0) {
-        b.alive = true; b.hp = b.max; b.x = b.spawn[0]; b.z = b.spawn[1]; b.wp = b.spawn[2]; b.y = 0; b.freeze = 0; b.poison = 0; b.stacks = 0; b.airborne = false; b.route = null;
+        b.alive = true; b.hp = b.max; b.x = b.spawn[0]; b.z = b.spawn[1]; b.wp = b.spawn[2]; b.y = 0; b.freeze = 0; b.poison = 0; b.stacks = 0; b.vuln = 0; b.airborne = false; b.route = null;
         b.G.visible = true; b.bar.visible = true; showBot();
       }
       return;
@@ -1384,7 +1553,7 @@
     var f = Math.max(0, b.hp / b.max);
     b.barFill.scale.x = Math.max(0.001, f); b.barFill.position.x = -0.6 * (1 - f);
     b.barFill.material.color.setHex(f > 0.5 ? 0x4dff88 : f > 0.25 ? 0xffe066 : 0xff4d4d);
-    var tint = b.freeze > 0 ? 0x6ab0ff : b.poison > 0 ? 0x6aff8a : b.tint;   // blue = frozen, green = poisoned
+    var tint = b.freeze > 0 ? 0x6ab0ff : b.vuln > 0 ? 0xb04dff : b.poison > 0 ? 0x6aff8a : b.tint;   // blue = frozen, purple = vulnerable, green = poisoned
     b.tintMat.color.setHex(tint); b.tintMat.emissive.setHex(tint);
   }
   // Bots are simulated by ONE player (the host: whoever has been in the game longest). Everybody else just follows the host's
@@ -1401,7 +1570,7 @@
       }
       if (!was && t.al) { b.G.visible = true; b.bar.visible = true; b.x = t.x; b.y = t.y; b.z = t.z; }
       if (b.hp !== t.hp) { b.hp = t.hp; showBot(); }
-      b.freeze = t.f ? 1 : 0; b.stacks = t.s; b.poison = t.s > 0 ? 1 : 0; b.walking = t.w;
+      b.freeze = t.f ? 1 : 0; b.stacks = t.s; b.poison = t.s > 0 ? 1 : 0; b.walking = t.w; if (t.fresh) { if (!(b.vuln > 0 && !t.v && performance.now() - (b.vpT || 0) < 600)) b.vuln = t.v ? 1 : 0; t.fresh = false; }
       if (t.al) {
         var k = 1 - Math.exp(-14 * dt);
         if (Math.abs(t.x - b.x) > 6 || Math.abs(t.z - b.z) > 6) { b.x = t.x; b.z = t.z; }
@@ -1412,11 +1581,20 @@
     if (!b.alive) return;
     renderBot(b, dt);
   }
+  function applyBotHit(b, amount, label, ci, dx, dz, by) {   // host only: damage + void bonus + colour effect
+    var mult = 1;
+    if (ci !== 3 && b.vuln > 0) { mult = 1.5; b.vuln = 0; }          // vulnerable (void): this hit does x1.5 and ends the vulnerability
+    b.lastHit = by;
+    damageBot(b, amount * mult, label, mult > 1 ? '#d9a6ff' : undefined, mult > 1 ? ' ×1.5' : '');
+    statusBot(b, ci, dx, dz);
+  }
   function hitBot(b, amount, label, ci, dx, dz) {  // we hit a bot: the host applies it, anyone else asks the host to
-    if (botHostNow) { b.lastHit = 'me'; damageBot(b, amount, label); statusBot(b, ci, dx, dz); return; }
+    if (botHostNow) { applyBotHit(b, amount, label, ci, dx, dz, 'me'); return; }
     if (!b.alive) return;
     var n = Math.round(amount); if (n <= 0) return;
-    floatText('-' + n, b.x, b.y + b.h + 0.75, b.z, '#ffe066'); sfx('hit', b.x, b.z);      // instant feedback; the real health arrives with the host's next snapshot
+    var pm = (ci !== 3 && b.vuln > 0) ? 1.5 : 1;                                          // predict the void bonus too
+    if (pm > 1) b.vuln = 0; else if (ci === 3) { b.vuln = 1; b.vpT = performance.now(); }       // (until the host's next snapshot says otherwise)
+    floatText('-' + Math.round(n * pm) + (pm > 1 ? ' ×1.5' : ''), b.x, b.y + b.h + 0.75, b.z, pm > 1 ? '#d9a6ff' : '#ffe066'); sfx('hit', b.x, b.z);   // instant feedback; the real health arrives with the host's next snapshot
     if (room) room.emit('bhit', { i: bots.indexOf(b), n: n, l: label, ci: ci, dx: +dx.toFixed(2), dz: +dz.toFixed(2) }).catch(function () {});
   }
   function sendBots(now) {
@@ -1424,7 +1602,7 @@
     lastBotSend = now;
     room.emit('bots', { s: bots.map(function (b) {
       return [+b.x.toFixed(2), +b.y.toFixed(2), +b.z.toFixed(2), +b.G.rotation.y.toFixed(2), Math.max(0, Math.round(b.hp)), b.alive ? 1 : 0,
-              b.freeze > 0 ? 1 : 0, b.poison > 0 ? (b.stacks | 0) : 0, b.walking ? 1 : 0];
+              b.freeze > 0 ? 1 : 0, b.poison > 0 ? (b.stacks | 0) : 0, b.walking ? 1 : 0, b.vuln > 0 ? 1 : 0];
     }) }).catch(function () {});
   }
   function updateBots(dt) {
@@ -1439,7 +1617,7 @@
       }
     }
     wasBotHost = botHostNow;
-    for (var i = 0; i < bots.length; i++) updateBot(bots[i], dt);
+    for (var i = 0; i < bots.length; i++) { if (botHostNow && bots[i].vuln > 0) bots[i].vuln -= dt; updateBot(bots[i], dt); }
   }
   showBot();
   // ---- Player health ----
@@ -1455,16 +1633,25 @@
   (function () {                                  // Invite friend button + panel (one top panel open at a time)
     var btn = document.getElementById('inviteBtn'), panel = document.getElementById('invitePanel');
     var linkEl = document.getElementById('inviteLink'), statusEl = document.getElementById('inviteStatus');
-    var copyBtn = document.getElementById('inviteCopy'), shareBtn = document.getElementById('inviteShare');
+    var copyBtn = document.getElementById('inviteCopy');
     var infoBtn = document.getElementById('hudToggle'), info = document.getElementById('hud');
     var inClaude = !!(window.claude && claude.use);
-    function pageLink() { return location.href.split('#')[0].split('?')[0]; }
-    function refresh() {
-      if (inClaude && !pj) { linkEl.value = location.href; statusEl.textContent = 'Anyone who opens this page joins you.'; return; }
-      if (!pj) { linkEl.value = ''; statusEl.textContent = netNote ? 'Status: ' + netNote : 'Starting…'; return; }
-      linkEl.value = pageLink() + '?join=' + pj.id;
+    var joinInput = document.getElementById('inviteJoin'), joinBtn = document.getElementById('inviteJoinBtn');
+    var mCode = document.getElementById('menuCode'), mGet = document.getElementById('menuGetCode'), mCopy = document.getElementById('menuCopyCode');
+    var mJoin = document.getElementById('menuJoinInput'), mJoinBtn = document.getElementById('menuJoinBtn'), mNet = document.getElementById('menuNet');
+    function statusText() {
+      if (inClaude && !pj) return 'Anyone who opens this page joins you.';
+      if (!pj) return netNote ? 'Status: ' + netNote : '';
       var n = Object.keys(pj.conns).length;
-      statusEl.textContent = n ? n + (n === 1 ? ' friend connected' : ' friends connected') : (netNote ? 'Status: ' + netNote : 'Ready. Waiting for friends to open the link.');
+      if (n) return n + (n === 1 ? ' friend connected' : ' friends connected') + (netNote ? '  ·  ' + netNote : '');
+      return netNote ? 'Status: ' + netNote : 'Ready. Waiting for a friend to enter your code.';
+    }
+    function refresh() {
+      var code = pj ? toCode(pj.id) : '';
+      linkEl.value = code; mCode.value = code;
+      mGet.style.display = pj ? 'none' : '';
+      statusEl.textContent = (pj || inClaude) ? statusText() : (netNote ? 'Status: ' + netNote : 'Starting…');
+      mNet.textContent = statusText();
     }
     pjHooks.push(refresh);
     btn.addEventListener('click', function () {
@@ -1479,19 +1666,26 @@
       btn.blur();
     });
     infoBtn.addEventListener('click', function () { panel.style.display = 'none'; btn.setAttribute('aria-expanded', 'false'); });
-    if (navigator.share) shareBtn.style.display = '';
-    function say(t) { statusEl.textContent = t; }
-    function fallbackCopy() { linkEl.focus(); linkEl.select(); try { return document.execCommand('copy'); } catch (e) { return false; } }
-    copyBtn.addEventListener('click', function () {
-      if (!linkEl.value) return;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(linkEl.value).then(function () { say('Link copied. Paste it to your friend.'); },
-          function () { say(fallbackCopy() ? 'Link copied. Paste it to your friend.' : 'Select the link and copy it.'); });
-      } else say(fallbackCopy() ? 'Link copied. Paste it to your friend.' : 'Select the link and copy it.');
-    });
-    shareBtn.addEventListener('click', function () {
-      if (linkEl.value) navigator.share({ title: 'Mage Mania', text: 'Join me in Mage Mania!', url: linkEl.value }).catch(function () {});
-    });
+    function copyCode(code, say) {
+      if (!code) return;
+      function ok() { say('Code copied: ' + code); }
+      function fb() { try { var ta = document.createElement('textarea'); ta.value = code; document.body.appendChild(ta); ta.select(); var r = document.execCommand('copy'); document.body.removeChild(ta); say(r ? 'Code copied: ' + code : 'Your code is ' + code); } catch (e) { say('Your code is ' + code); } }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(ok, fb); else fb();
+    }
+    function doJoin(input, say) {
+      var id = parseCode(input.value);
+      if (!id) { say("That code doesn't look right. It has 6 letters and numbers."); return; }
+      if (pj && id === pj.id) { say("That's your own code."); return; }
+      say('Joining…'); pjJoin(id); input.value = '';
+    }
+    copyBtn.addEventListener('click', function () { copyCode(linkEl.value, function (t) { statusEl.textContent = t; }); });
+    joinBtn.addEventListener('click', function () { doJoin(joinInput, function (t) { statusEl.textContent = t; }); });
+    joinInput.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.code === 'Enter') joinBtn.click(); });   // typing must not move the player
+    mGet.addEventListener('click', function () { if (inClaude) { mNet.textContent = 'Anyone who opens this page joins you.'; return; } mNet.textContent = 'Getting your code…'; pjStart(null); });
+    mCopy.addEventListener('click', function () { copyCode(mCode.value, function (t) { mNet.textContent = t; }); });
+    mJoinBtn.addEventListener('click', function () { doJoin(mJoin, function (t) { mNet.textContent = t; }); });
+    mJoin.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.code === 'Enter') mJoinBtn.click(); });
+    refresh();
     var j = null;                                      // opened from an invite link: join straight away
     try { j = new URLSearchParams(location.search).get('join'); } catch (e) {}
     if (j && pjValidId(j) && !inClaude) pjStart(j);
@@ -1535,13 +1729,13 @@
     document.getElementById('menuPlay').addEventListener('click', function () { AUDIO.unlock(); closeMenu(true); });
     document.getElementById('menuBtn').addEventListener('click', function () { openMenu(); this.blur(); });
     document.getElementById('menuSound').addEventListener('click', function () { AUDIO.toggle(); AUDIO.refresh(); this.blur(); });
-    document.getElementById('menuInvite').addEventListener('click', function () { closeMenu(false); document.getElementById('inviteBtn').click(); });
     document.addEventListener('pointerlockchange', function () {
       if (document.pointerLockElement === canvas) hadLock = true;
       else if (hadLock) { hadLock = false; openMenu(); }              // Esc released the mouse
     });
     window.addEventListener('keydown', function (e) {
       if (e.repeat) return;
+      if (e.target && e.target.tagName === 'INPUT') return;
       if (e.code === 'Escape') openMenu();
       else if (e.code === 'KeyP') { if (menuOpen) closeMenu(false); else openMenu(); }
     });
@@ -1550,7 +1744,7 @@
   })();
   var HP_MAX = 200, hp = HP_MAX, hpEl = document.getElementById('hp');
   var freezeT = 0, poisonT = 0, poisonStacks = 0, poisonTick = 0, poisonSrc = null, kbActive = false, kbx = 0, kbz = 0;
-  var kills = 0, lastAtk = null, lastAtkT = 0;
+  var kills = 0, lastAtk = null, lastAtkT = 0, vulnT = 0;   // vulnT: seconds left of 'vulnerable' (set by void hits)
   var hbFill = document.querySelector('#hpbar .fill'), hbLag = document.querySelector('#hpbar .lag'), hbTxt = document.querySelector('#hpbar .txt');
   function showHp() {
     hpEl.innerHTML = '<b>HP:</b> ' + Math.ceil(hp) + '/' + HP_MAX;
@@ -1558,7 +1752,7 @@
     hbFill.style.transform = 'scaleX(' + f + ')';
     hbLag.style.transform = 'scaleX(' + f + ')';               // white trail catches up after a short delay when you take damage
     hbFill.style.backgroundColor = f > 0.5 ? '#4dff88' : f > 0.25 ? '#ffe066' : '#ff4d4d';
-    hbTxt.textContent = Math.max(0, Math.ceil(hp)) + ' / ' + HP_MAX + (freezeT > 0 ? '  ·  FROZEN' : '') + (poisonT > 0 ? '  ·  POISON x' + poisonStacks : '');
+    hbTxt.textContent = Math.max(0, Math.ceil(hp)) + ' / ' + HP_MAX + (freezeT > 0 ? '  ·  FROZEN' : '') + (vulnT > 0 ? '  ·  VULNERABLE' : '') + (poisonT > 0 ? '  ·  POISON x' + poisonStacks : '');
   }
   // Status effects on you (from other players' shots and waves; same colours as on the bots):
   // blue = frozen 0.75 s (can't move, jump or use your ability, you can still look and shoot),
@@ -1570,14 +1764,14 @@
     a = Math.max(0, a);
     if (src && src !== 'me' && a > 0) { lastAtk = src; lastAtkT = performance.now(); }   // remember who to credit if this kills us
     hp -= a; if (!quiet) hurt(); else if (a > 0) sfx('tick');
-    if (room && src && src !== 'me' && a > 0) room.emit('dmg', { to: src, n: a, k: label && label.indexOf('poison') === 0 ? 'poison' : '' }).catch(function () {});
+    if (room && src && src !== 'me' && a > 0) room.emit('dmg', { to: src, n: a, k: label && label.indexOf('poison') === 0 ? 'poison' : '', x: label && label.indexOf('x1.5') >= 0 ? 1 : 0 }).catch(function () {});
     var died = false;
     if (hp <= 0) {                                   // down: back to a random corner with full health
       died = true; sfx('down');
       var by = (performance.now() - lastAtkT < 15000) ? lastAtk : null; lastAtk = null;
       if (room) room.emit('ko', { p: [+pos.x.toFixed(2), +(pos.y - EYE).toFixed(2), +pos.z.toFixed(2)], by: by }).catch(function () {});
       hp = HP_MAX; velY = 0; mvx = 0; mvz = 0;
-      freezeT = 0; poisonT = 0; poisonStacks = 0; kbActive = false; dashT = 0;
+      freezeT = 0; poisonT = 0; poisonStacks = 0; vulnT = 0; kbActive = false; dashT = 0; jetFuel = JET_MAX;
       var cr = randomCorner(); pos.set(cr[0], EYE, cr[1]);
       var nc; do { nc = Math.floor(Math.random() * CLASSES.length); } while (nc === pc && CLASSES.length > 1);
       setClass(nc); hp = HP_MAX;                     // you come back as a different character
@@ -1595,7 +1789,13 @@
     var l = free.length ? free : cs;
     return l[Math.floor(Math.random() * l.length)];
   }
+  function vulnMult(ci) {                            // a vulnerable player takes x1.5 from the next hit that isn't void
+    if (ci === 3) return 1;
+    if (vulnT > 0) { vulnT = 0; showHp(); return 1.5; }
+    return 1;
+  }
   function statusMe(ci, dx, dz, src) {
+    if (ci === 3) { vulnT = 3; sfx('freeze'); }       // void: vulnerable for 3 s (another void hit just resets the timer)
     if (ci !== 2) { poisonT = 0; poisonStacks = 0; }  // a hit of any other colour cures the poison
     if (ci === 1) { freezeT = 0.75; mvx = 0; mvz = 0; dashT = 0; sfx('freeze'); }
     else if (ci === 2) {
@@ -1608,7 +1808,8 @@
     showHp();
   }
   function hitByShot(s, direct, x, z) {              // an enemy projectile hit us (direct) or exploded next to us
-    var died = damagePlayer(direct ? s.dmg : s.dmg * 0.5, false, s.owner, (s.rocket ? 'rocket' : 'bomb') + (direct ? '' : ' splash'));
+    var m = vulnMult(s.ci);
+    var died = damagePlayer((direct ? s.dmg : s.dmg * 0.5) * m, false, s.owner, (s.orb ? 'orb' : s.rocket ? 'rocket' : 'bomb') + (direct ? '' : ' splash') + (m > 1 ? ' x1.5' : ''));
     if (!died) statusMe(s.ci, direct ? s.v.x : pos.x - x, direct ? s.v.z : pos.z - z, s.owner);
   }
   function healPlayer(a) { hp = Math.min(HP_MAX, hp + a); poisonT = 0; poisonStacks = 0; showHp(); }   // a heal cross also cures poison
@@ -1618,7 +1819,8 @@
   var CLASSES = [
     { name: 'Gnome',   max: 120, eye: 0.95, rad: 0.5,  R: 0.32, h: 1.45, stam: Infinity, regen: 0,   tint: 0x2f7a3a, css: '#4dbf6a', icon: 'gnome',   walkRate: 15, build: buildGnome },
     { name: 'Penguin', max: 200, eye: 1.6,  rad: 0.65, R: 0.45, h: 2.05, stam: 2,        regen: 0.5, tint: 0x2b3050, css: '#7f8fe0', icon: 'penguin', walkRate: 9,  build: buildPenguin },
-    { name: 'Jack',    max: 160, eye: 1.45, rad: 0.6,  R: 0.4,  h: 1.85, stam: 5,        regen: 1.5, tint: 0xe0a020, css: '#e0a020', icon: 'box',     walkRate: 7,  build: buildJack }
+    { name: 'Jack',    max: 160, eye: 1.45, rad: 0.6,  R: 0.4,  h: 1.85, stam: 5,        regen: 1.5, tint: 0xe0a020, css: '#e0a020', icon: 'box',     walkRate: 7,  build: buildJack },
+    { name: 'T-Rex',   max: 170, eye: 1.4,  rad: 0.6,  R: 0.4,  h: 1.8,  stam: 4,        regen: 1.2, tint: 0x3f8f3a, css: '#5fbf4a', icon: 'trex',    walkRate: 8,  build: buildTrex }
   ];
   var pc = 0, stamina = 0, exhausted = false;
   function setClass(i, initial) {                      // a new form keeps your health fraction (so a roll is never a free heal)
@@ -1696,19 +1898,19 @@
       if (!live[id]) { scene.remove(healBoxes[id]); delete healBoxes[id]; }
     }
   }
-  // ---- Loot boxes (purple) ----
+  // ---- Loot chests (brown) ----
   // Same clock-based spawning as the heal boxes (every 15 s, gone after 45 s) but they never shrink. Picking one up
   // rolls you a random weapon + colour + ability. Manual switching is gone: loot boxes are the only way to change kit.
   var LOOT_SLOT = 15000, LOOT_LIFE = 45000;
   var lootBoxes = {}, lootTaken = {};
-  var lootMat = new THREE.MeshLambertMaterial({ color: 0xb04dff, emissive: 0xb04dff, emissiveIntensity: 0.55 });
+  var lootMat = new THREE.MeshLambertMaterial({ color: 0x8b5a2b, emissive: 0x8b5a2b, emissiveIntensity: 0.35 });
   var chestGoldMat = new THREE.MeshLambertMaterial({ color: 0xffc83d, emissive: 0xffc83d, emissiveIntensity: 0.35 });
-  var chestBodyMat = new THREE.MeshLambertMaterial({ color: 0x8a2be2, emissive: 0xb04dff, emissiveIntensity: 0.3 });
+  var chestBodyMat = new THREE.MeshLambertMaterial({ color: 0x8b5a2b, emissive: 0x6b3f16, emissiveIntensity: 0.35 });
   function halfCyl(r, len, mat) {                          // top half of a cylinder lying along x
     var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 16, 1, false, 0, Math.PI), mat);
     m.rotation.z = Math.PI / 2; return m;
   }
-  function makeChest() {                                   // purple treasure chest with a rounded lid, gold bands and a lock
+  function makeChest() {                                   // brown wooden treasure chest with a rounded lid, gold bands and a lock
     var g = new THREE.Group();
     var body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.6, 0.8), chestBodyMat); body.position.y = -0.2; g.add(body);
     var lid = halfCyl(0.4, 1.2, chestBodyMat); lid.position.y = 0.1; g.add(lid);
@@ -1741,12 +1943,12 @@
         weapon = Math.floor(Math.random() * WEAPONS.length);
         colorIdx = Math.floor(Math.random() * COLORS.length);
         ability = Math.floor(Math.random() * ABILITIES.length);
-        setClass(Math.floor(Math.random() * CLASSES.length));
+        setClass(Math.floor(Math.random() * CLASSES.length)); jetFuel = JET_MAX;
         showWeapon(); showAbility();
         lootTaken[k] = true; sfx('loot');
         if (room) room.emit('take', { t: 'l', k: k }).catch(function () {});
-        burst(b.userData.x, 1, b.userData.z, new THREE.Color(0xb04dff), 1.8);
-        floatText('LOOT', b.userData.x, 2, b.userData.z, '#d9a6ff');
+        burst(b.userData.x, 1, b.userData.z, new THREE.Color(0xc98a4b), 1.8);
+        floatText('LOOT', b.userData.x, 2, b.userData.z, '#f0c080');
       }
     }
     for (var id in lootBoxes) {
@@ -1767,15 +1969,15 @@
       var n = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy + dz * dz) / 0.4));
       for (var k = 1; k <= n; k++) {
         var t = k / n, x = p.x + dx * t, y = p.y + dy * t, z = p.z + dz * t;
-        var hit = hitAt(x, y, z, s.owner);
+        var hit = hitAt(x, y, z, s.owner, s.gr);
         if (hit) {
-          elemFx(s.ci, x, Math.max(y, 0.1), z, s.rocket ? 1.9 : 1, hit === 'ground' || y < 0.6, s.color);
-          sfx(s.rocket ? 'boom' : 'pop', x, z);
+          elemFx(s.ci, x, Math.max(y, 0.1), z, s.fxs, hit === 'ground' || y < 0.6, s.color);
+          sfx(s.rocket || s.orb ? 'boom' : 'pop', x, z);
           scene.remove(s.mesh); s.mesh.material.dispose(); shots.splice(i, 1);
           if (s.owner === 'me') applyShotDamage(s, hit, x, y, z);
           else if (hit === 'me') hitByShot(s, true, x, z);
           else {                                       // enemy explosion nearby: half damage + the same colour effect
-            var sr = s.rocket ? 3 : 2, ex = pos.x - x, ey = pos.y - EYE + CLASSES[pc].h * 0.4 - y, ez = pos.z - z;
+            var sr = s.sr, ex = pos.x - x, ey = pos.y - EYE + CLASSES[pc].h * 0.4 - y, ez = pos.z - z;
             if (ex * ex + ey * ey + ez * ez < sr * sr) hitByShot(s, false, x, z);
           }
           break;
@@ -1785,7 +1987,7 @@
   }
   // Ring: a 90-degree arc of floor wave that grows outward in front of the player
   var ringGeo = new THREE.RingGeometry(0.82, 1, 32, 1, -Math.PI / 4, Math.PI / 2);
-  var rings = [], RING_MAX = 14, RING_SPEED = 14;
+  var rings = [], RING_MAX = 8, RING_SPEED = 14;
   function spawnRing(p, y, color, pt, mine, ci, owner) {
     sfx('ring', num(p[0], pos.x), num(p[2], pos.z), ci);
     if (rings.length > 12) { var o = rings.shift(); scene.remove(o.g); o.mat.dispose(); }
@@ -1812,7 +2014,8 @@
     if (dist < 0.01 || Math.abs(dist - o.r) > 1.2) return;
     if (vp.dot(o.f) / dist < 0.707) return;
     o.hitMe = true;
-    if (!damagePlayer(RING_DMG, false, o.owner, 'ring')) statusMe(o.ci, pos.x - o.org.x, pos.z - o.org.z, o.owner);
+    var rm = vulnMult(o.ci);
+    if (!damagePlayer(RING_DMG * (COLOR_DMG[o.ci] || 1) * rm, false, o.owner, rm > 1 ? 'ring x1.5' : 'ring')) statusMe(o.ci, pos.x - o.org.x, pos.z - o.org.z, o.owner);
   }
   function updateRings(dt) {
     for (var i = rings.length - 1; i >= 0; i--) {
@@ -1838,6 +2041,12 @@
     kit.W.querySelector('u').style.transform = 'scaleX(' + (fireCooldown > 0 ? 1 - fireCooldown / W.cd : 1).toFixed(3) + ')';
     kit.W.classList.toggle('cd', fireCooldown > 0);
     ktxt(kit.W, fireCooldown > 0 ? fireCooldown.toFixed(1) + 's' : 'Ready');
+    if (ability === 3) {                                  // jetpack: the bar is the fuel tank
+      kit.A.querySelector('u').style.transform = 'scaleX(' + (jetFuel / JET_MAX).toFixed(3) + ')';
+      kit.A.classList.toggle('cd', jetFuel <= 0.01);
+      ktxt(kit.A, jetFuel <= 0.01 ? 'Out of fuel' : 'Fuel ' + Math.round(jetFuel / JET_MAX * 100) + '%');
+      return;
+    }
     kit.A.querySelector('u').style.transform = 'scaleX(' + (abilityCd > 0 ? 1 - abilityCd / A.cd : 1).toFixed(3) + ')';
     kit.A.classList.toggle('cd', abilityCd > 0);
     ktxt(kit.A, ability === 0 ? '●'.repeat(jumpsLeft) + '○'.repeat(2 - jumpsLeft) + ' air jumps' : (abilityCd > 0 ? abilityCd.toFixed(1) + 's' : 'Ready'));
@@ -1896,6 +2105,7 @@
       freezeT -= dt; mx = 0; mz = 0; jump = false; sprint = false; abUse = false; mvx = 0; mvz = 0;
       if (freezeT <= 0) showHp();
     }
+    if (vulnT > 0) { vulnT -= dt; if (vulnT <= 0) showHp(); }
     if (poisonT > 0) {
       poisonT -= dt; poisonTick -= dt;
       if (poisonTick <= 0) { poisonTick += 1; damagePlayer(2 * poisonStacks, true, poisonSrc, 'poison x' + poisonStacks); }
@@ -1934,6 +2144,15 @@
     }
 
     if (jump && onGround) { velY = 8.5; onGround = false; sfx('jump'); }
+    jetOn = false;
+    if (ability === 3) {                                // jetpack: hold the ability button to climb, refuels while you stand on something
+      if (abUse && jetFuel > 0) {
+        jetOn = true; jetFuel = Math.max(0, jetFuel - dt);
+        velY = Math.min(JET_VMAX, velY + JET_ACC * dt); onGround = false; kbActive = false;
+        jetSfxT -= dt; if (jetSfxT <= 0) { sfx('jet'); jetSfxT = 0.1; }
+        for (var jf = 0; jf < 2; jf++) addPart(fxSph, jf ? 0xffb020 : 0xff6a3d, pos.x + rnd(-0.15, 0.15), pos.y - EYE + 0.35, pos.z + rnd(-0.15, 0.15), rnd(-0.6, 0.6), rnd(-4, -2), rnd(-0.6, 0.6), 6, 0.35, rnd(0.07, 0.12), {});
+      } else if (onGround) jetFuel = Math.min(JET_MAX, jetFuel + JET_REGEN * dt);
+    }
     velY -= 20 * dt;
     pos.y += velY * dt;
     if (pos.y > EYE + groundH + 0.05) onGround = false;   // walked off a ledge: you're airborne
@@ -1949,7 +2168,7 @@
     collideShots(dt);
     updateShots(dt);
     updateBursts(dt);
-    updateFx(dt);
+    updateFx(dt); updateVfx(dt);
     updateBots(dt);
     sendBots(now);
     updateFloaters(dt);
