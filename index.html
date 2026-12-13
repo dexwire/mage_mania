@@ -46,6 +46,24 @@
   #sb tr.me td { font-weight: 700; }
   #sb .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; }
   #sb .hint { margin-top: 8px; font-size: 12px; opacity: 0.65; }
+  #menu select, #menu input[type=number] { font: 600 14px/1 system-ui, sans-serif; padding: 10px; border-radius: 8px; color: var(--hud-fg); background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.5); }
+  #menu select { flex: 1; } #menu input[type=number] { width: 90px; }
+  #menu select:disabled, #menu input:disabled { opacity: 0.5; }
+  #result { position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.65); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); pointer-events: auto; }
+  #result .card { width: min(420px, calc(100vw - 24px)); box-sizing: border-box; padding: 24px; border-radius: 14px; text-align: center; color: var(--hud-fg); background: var(--hud-bg); border: 1px solid rgba(128,128,128,0.5); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #result h1 { margin: 0 0 4px; font-size: 40px; letter-spacing: 0.04em; }
+  #result.win h1 { color: #4dff88; } #result.lose h1 { color: #ff6a6a; }
+  #result p { margin: 0 0 14px; opacity: 0.8; }
+  #result table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+  #result td { padding: 5px 6px; border-bottom: 1px solid rgba(128,128,128,0.25); text-align: left; } #result td.n { text-align: right; font-weight: 700; }
+  #result .row { display: flex; gap: 8px; }
+  #result button { flex: 1; font: 600 15px/1 system-ui, sans-serif; padding: 13px; border-radius: 8px; cursor: pointer; color: var(--hud-fg); background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.5); }
+  #result button.big { background: #4d7cff; color: #fff; border-color: #4d7cff; }
+  #loadoutMsg {
+    position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 52px); z-index: 6; opacity: 0; transition: opacity 0.4s;
+    font: 600 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--hud-fg); background: var(--hud-bg); text-align: center;
+    border: 1px solid rgba(176,77,255,0.7); border-radius: 8px; padding: 8px 14px; pointer-events: none; max-width: calc(100vw - 24px);
+  }
   #menu {
     position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; overflow-y: auto;
     background: rgba(0,0,0,0.55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); pointer-events: auto;
@@ -143,9 +161,12 @@
 <div id="flash"></div>
 <button id="hudToggle" type="button" aria-expanded="false" aria-controls="hud">Info &amp; controls<span class="arr">&#9662;</span></button>
 <div id="killHud">Kills: 0</div>
+<div id="loadoutMsg"></div>
+<div id="result"><div class="card"><h1 id="resTitle"></h1><p id="resSub"></p><table><tbody id="resRows"></tbody></table>
+  <div class="row"><button id="resAgain" class="big" type="button">Play again</button><button id="resMenu" type="button">Menu</button></div></div></div>
 <div id="sb"><h2>Scoreboard</h2>
-  <table><thead><tr><th>Player</th><th>Form</th><th class="n">Players KO'd</th><th class="n">Bots KO'd</th><th class="n">Deaths</th><th class="n">Best streak</th></tr></thead><tbody id="sbRows"></tbody></table>
-  <div class="hint">Hold Tab to show. Streak = players knocked out without going down yourself (bots don't count).</div></div>
+  <table><thead><tr><th>Player</th><th>Form</th><th class="n">Score</th><th class="n">Players KO'd</th><th class="n">Bots KO'd</th><th class="n">Deaths</th><th class="n">Best streak</th></tr></thead><tbody id="sbRows"></tbody></table>
+  <div class="hint">Hold Tab to show. Score = 100 per player KO + 40 per streak point (best streak) + 25 per bot KO − 20 per death. Streak = players only. Going down gives you a better loadout the further behind you are.</div></div>
 <div id="topRight"><button id="menuBtn" type="button" title="Menu (Esc or P)">Menu</button><button id="muteBtn" type="button" title="Sound on/off (M)">Sound: on</button><button id="inviteBtn" type="button" aria-expanded="false" aria-controls="invitePanel">Invite friend</button></div>
 <div id="invitePanel">
   <p><b>Play with a friend.</b> Give them your code, or type theirs below.</p>
@@ -158,6 +179,9 @@
   <div class="card">
     <h1>Mage Mania</h1>
     <button id="menuPlay" class="big" type="button">Play</button>
+    <h2>Game mode</h2>
+    <div class="row"><select id="gmMode" aria-label="Game mode"><option value="0">Free play (no goal)</option><option value="1">First to a score</option><option value="2">First to a kill streak</option><option value="3">First to player KOs</option></select><input id="gmTarget" type="number" min="1" max="9999" step="1" aria-label="Target"></div>
+    <p id="gmNote"></p>
     <div class="row"><button id="menuSound" type="button">Sound: on</button></div>
     <h2>Play with friends</h2>
     <div class="row"><button id="menuGetCode" type="button">Get my code</button><input id="menuCode" type="text" readonly aria-label="Your invite code" placeholder="Your code"><button id="menuCopyCode" type="button">Copy</button></div>
@@ -168,8 +192,8 @@
     <h2>Controls</h2>
     <p><b>Keyboard:</b> WASD move · arrows look · Space jump · Shift sprint · F or click fire · E ability · Tab scoreboard · Esc or P menu · M sound</p>
     <p><b>Controller:</b> sticks move and look · A jump · RT fire · LT ability · stick click or bumper sprint · Start menu</p>
-    <p>Colours: <b>Fire</b> knockback and +30% damage · <b>Ice</b> freezes · <b>Poison</b> damage over time · <b>Void</b> leaves the target vulnerable for 3 s, so their next hit takes x1.5 (another void hit resets the timer).</p>
-    <p>Dash goes the way you are moving. <b>Jetpack:</b> hold the ability button to climb (limited fuel, refills on the ground). Heal crosses cure poison. Brown chests give a random weapon, colour, ability and form, and you come back as a new form every time you go down.</p>
+    <p>Colours: <b>Fire</b> knockback and +30% damage · <b>Ice</b> freezes · <b>Poison</b> damage over time · <b>Void</b> nullifies the target's movement ability and sprint for 3 s (another void hit resets the timer; bots are slowed).</p>
+    <p>Dash goes the way you are moving. <b>Jetpack:</b> hold the ability button to climb (limited fuel, refills on the ground). Heal crosses cure poison. Brown chests give a random weapon, colour, ability and form. Everyone starts as a Penguin with Freeze, Lob and Dash; each time you go down you get a new loadout, and the further behind the leader you are, the better it is.</p>
   </div>
 </div>
 <div id="hud">
@@ -456,9 +480,35 @@
     if (!Array.isArray(d.v)) return;
     spawnShot(d.p, d.v, paletteColor(d.c), d.g, d.w, msg.peer, d.c);   // pass the colour index so others see the same element effect
   }
-  function updateKillHud() { document.getElementById('killHud').textContent = 'Kills: ' + kills; }
-  var pKills = 0, bKills = 0, deaths = 0, streak = 0, bestStreak = 0;     // scoreboard stats (streak counts players only)
+  function updateKillHud() { document.getElementById('killHud').textContent = 'Kills: ' + kills + goalText(); }
+  // Overall score: player KOs are worth the most, then your best streak, then bot KOs; every death costs a little.
+  function scoreOf(pk, bk, dt, bs) { return Math.max(0, pk * 100 + bs * 40 + bk * 25 - dt * 20); }
+  var pKills = 0, bKills = 0, deaths = 0, streak = 0, bestStreak = 0;
+  // ---- Game mode: free play, or first to reach a score / kill streak / number of player KOs. Whoever runs the bots (the host) picks it for everyone. ----
+  var gm = { mode: 0, t: [0, 500, 5, 10] }, matchOver = false, endMatchHook = null;
+  function myRules() { return { mode: gm.mode, target: gm.t[gm.mode] | 0 }; }
+  function rules() {
+    if (!room || botHost()) return myRules();
+    var l = room.peers(), h = hostId();
+    for (var i = 0; i < l.length; i++) {
+      if (l[i].peer === h && l[i].presence && typeof l[i].presence.gm === 'number') {
+        var m = l[i].presence.gm | 0; return { mode: m >= 0 && m <= 3 ? m : 0, target: Math.max(1, Math.min(9999, num(l[i].presence.gt, 1) | 0)) };
+      }
+    }
+    return myRules();
+  }
+  function goalText() {
+    var r = rules(); if (!r.mode) return '';
+    return ' · ' + ['', 'Score ' + myScore() + ' / ' + r.target, 'Streak ' + streak + ' / ' + r.target, 'Player KOs ' + pKills + ' / ' + r.target][r.mode];
+  }
+  function checkWin() {
+    if (matchOver || !endMatchHook) return;
+    var r = rules(); if (!r.mode) return;
+    var v = r.mode === 1 ? myScore() : r.mode === 2 ? streak : pKills;
+    if (v >= r.target) endMatchHook(true, null);
+  }     // scoreboard stats (streak counts players only)
   function addKill(isBot) {
+    if (matchOver) return;
     kills++; if (isBot) bKills++; else { pKills++; streak++; if (streak > bestStreak) bestStreak = streak; }
     updateKillHud(); sfx('kill');
   }
@@ -516,7 +566,7 @@
     if (d.t === 'h') healTaken[k] = true; else lootTaken[k] = true;
     if (b && b.userData) { burst(b.userData.x, 1, b.userData.z, new THREE.Color(d.t === 'h' ? 0x33ff77 : 0xc98a4b), 1.5); sfx('pop', b.userData.x, b.userData.z); }
   }
-  function regNet(r) { r.on('shot', onShotMsg); r.on('dmg', onDmgMsg); r.on('ko', onKoMsg); r.on('kill', onKillMsg); r.on('bots', onBotsMsg); r.on('bhit', onBotHitMsg); r.on('fx', onFxMsg); r.on('take', onTakeMsg); }
+  function regNet(r) { r.on('shot', onShotMsg); r.on('dmg', onDmgMsg); r.on('ko', onKoMsg); r.on('kill', onKillMsg); r.on('bots', onBotsMsg); r.on('bhit', onBotHitMsg); r.on('fx', onFxMsg); r.on('end', onEndMsg); r.on('take', onTakeMsg); }
   function myPeerId() {
     if (!room) return null;
     var l = room.peers();
@@ -529,7 +579,7 @@
     var av = avatars[msg.peer];
     if (!av) return;
     sfx('hit', av.position.x, av.position.z);
-    floatText('-' + Math.round(num(d.n, 0)) + (d.x ? ' ×1.5' : ''), av.position.x, av.position.y + av.userData.h + 0.9, av.position.z, d.x ? '#d9a6ff' : d.k === 'poison' ? '#4dff88' : '#ffe066');
+    floatText('-' + Math.round(num(d.n, 0)), av.position.x, av.position.y + av.userData.h + 0.9, av.position.z, d.k === 'poison' ? '#4dff88' : '#ffe066');
   }
   function onKoMsg(msg) {                  // someone went down: burst + KO text where they fell
     var d = msg && msg.data;
@@ -761,7 +811,7 @@
           au.barFill.scale.x = Math.max(0.001, f); au.barFill.position.x = -0.6 * (1 - f);
           au.barFillMat.color.setHex(f > 0.5 ? 0x4dff88 : f > 0.25 ? 0xffe066 : 0xff4d4d);
         }
-        var tint = (s.f === 1) ? 0x6ab0ff : (s.vl === 1) ? 0xb04dff : (num(s.ps, 0) > 0) ? 0x6aff8a : au.baseTint;   // blue = frozen, purple = vulnerable, green = poisoned
+        var tint = (s.f === 1) ? 0x6ab0ff : (s.vl === 1) ? 0xb04dff : (num(s.ps, 0) > 0) ? 0x6aff8a : au.baseTint;   // blue = frozen, purple = nullified (void), green = poisoned
         if (s.j === 1) for (var jr = 0; jr < 2; jr++) addPart(fxSph, jr ? 0xffb020 : 0xff6a3d, av.position.x + rnd(-0.15, 0.15), av.position.y + 0.35, av.position.z + rnd(-0.15, 0.15), rnd(-0.6, 0.6), rnd(-4, -2), rnd(-0.6, 0.6), 6, 0.35, rnd(0.07, 0.12), {});
         if (tint !== au.curTint) { au.curTint = tint; au.tintMat.color.setHex(tint); au.tintMat.emissive.setHex(tint); }
       }
@@ -776,8 +826,8 @@
     if (!room || now - lastSend < 50) return;
     lastSend = now;
     room.presence({ x: +pos.x.toFixed(2), y: +(pos.y - EYE).toFixed(2), z: +pos.z.toFixed(2), yaw: +yaw.toFixed(3), t: pc,
-                    h: Math.max(0, Math.round(hp)), m: HP_MAX, f: freezeT > 0 ? 1 : 0, ps: poisonT > 0 ? poisonStacks : 0, vl: vulnT > 0 ? 1 : 0,
-                    a: +myAge().toFixed(1), n: Date.now(), u: myU, k: kills, j: jetOn ? 1 : 0, pk: pKills, bk: bKills, dt: deaths, bs: bestStreak })
+                    h: Math.max(0, Math.round(hp)), m: HP_MAX, f: freezeT > 0 ? 1 : 0, ps: poisonT > 0 ? poisonStacks : 0, vl: nullT > 0 ? 1 : 0,
+                    a: +myAge().toFixed(1), n: Date.now(), u: myU, k: kills, j: jetOn ? 1 : 0, pk: pKills, bk: bKills, dt: deaths, bs: bestStreak, gm: gm.mode, gt: gm.t[gm.mode] })
       .catch(function () {});
   }
 
@@ -900,7 +950,7 @@
       if (s.mesh.position.y <= 0.25) { scene.remove(s.mesh); s.mesh.material.dispose(); shots.splice(i, 1); }
     }
   }
-  var fireCooldown = 0, weapon = 0;
+  var fireCooldown = 0, weapon = 0;   // starts on Lob
   // Projectile colour (rolled from loot boxes); everyone sees the colour the shooter picked
   var COLORS = [
     { name: 'Red', hex: 0xff4d4d },
@@ -908,8 +958,8 @@
     { name: 'Green', hex: 0x4dff88 },
     { name: 'Void', hex: 0xb04dff }
   ];
-  var COLOR_DMG = [1.3, 1, 1, 1];        // fire hits 30% harder; void marks the target (see VULN below)
-  var colorIdx = 0;
+  var COLOR_DMG = [1.3, 1, 1, 1];        // fire hits 30% harder; void nullifies movement ability + sprint for 3 s
+  var colorIdx = 1;                      // starts on Freeze (blue)
   function paletteColor(i) {            // index comes off the wire: never trust it
     var e = COLORS[(i | 0)];
     return new THREE.Color(e ? e.hex : COLORS[0].hex);
@@ -940,7 +990,7 @@
     { label: 'Fire', sub: 'Knockback, +30% dmg', icon: 'fire', css: '#ff6a3d' },
     { label: 'Ice', sub: 'Freezes 0.75s', icon: 'ice', css: '#4d9bff' },
     { label: 'Poison', sub: 'Damage over time', icon: 'poison', css: '#4dff88' },
-    { label: 'Void', sub: 'Next hit does x1.5', icon: 'void', css: '#b04dff' }
+    { label: 'Void', sub: 'No sprint or ability 3s', icon: 'void', css: '#b04dff' }
   ];
   var kit = { F: document.getElementById('kF'), W: document.getElementById('kW'), E: document.getElementById('kE'), A: document.getElementById('kA') };
   function kset(card, icon, label, css) {
@@ -951,7 +1001,7 @@
   function ktxt(card, s) { var el = card.querySelector('span'); if (el._t !== s) { el._t = s; el.textContent = s; } }
 
   // Abilities (LT / E to use; loot boxes change which one you have)
-  var ability = 0, abilityCd = 0, prevAbUse = false, dashT = 0, jumpsLeft = 2, inMX = 0, inMZ = 0;
+  var ability = 1, abilityCd = 0, prevAbUse = false, dashT = 0, jumpsLeft = 2, inMX = 0, inMZ = 0;
   var dashDir = new THREE.Vector3();
   var ABILITIES = [
     { name: 'Extra jump', cd: 0.25 },
@@ -1142,6 +1192,10 @@
     abilityFx(kind, x, y, z, dx, dy, dz);
     if (room) room.emit('fx', { k: kind, p: [+x.toFixed(2), +y.toFixed(2), +z.toFixed(2)], d: [+dx.toFixed(2), +dy.toFixed(2), +dz.toFixed(2)] }).catch(function () {});
   }
+  function onEndMsg(msg) {                       // someone reached the goal: everybody else loses
+    if (!msg || msg.sameTab || matchOver || !endMatchHook) return;
+    endMatchHook(false, 'Player ' + String(msg.peer).slice(-4));
+  }
   function onFxMsg(msg) {
     var d = msg && msg.data; if (!d || msg.sameTab || !Array.isArray(d.p) || !Array.isArray(d.d)) return;
     var k = d.k | 0; if (k < 0 || k > 2) return;
@@ -1295,7 +1349,7 @@
     };
   }
   function buildJack(b) {
-    var P = b.model, boxMat = b.tintMat, red = lam(0xd62828, 0.25), skin = lam(0xfff0e0), metal = lam(0x9aa3b5), gold = lam(0xffd23f, 0.5), purple = lam(0x7a3cff, 0.25), black = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    var P = b.model, boxMat = b.tintMat, red = lam(0xd62828, 0.25), skin = lam(0xfff0e0), metal = lam(0x9aa3b5), black = new THREE.MeshBasicMaterial({ color: 0x000000 });
     mk(new THREE.BoxGeometry(0.8, 0.65, 0.8), boxMat, P, 0, 0.325, 0);                    // the box
     mk(new THREE.BoxGeometry(0.84, 0.1, 0.84), red, P, 0, 0.08, 0);                       // base + top trim
     mk(new THREE.BoxGeometry(0.84, 0.08, 0.84), red, P, 0, 0.63, 0);
@@ -1402,7 +1456,7 @@
   function makeBot(c) {
     var b = { name: c.name, max: c.max, hp: c.max, x: c.spawn[0], y: 0, z: c.spawn[1], wp: c.spawn[2], path: c.path, speed: c.speed, walkRate: c.walkRate,
               rad: c.rad, h: c.h, R: c.R, barY: c.h + 0.45, barScale: c.barScale, tint: c.tint, spawn: c.spawn, alive: true, respawn: 0,
-              freeze: 0, poison: 0, stacks: 0, vuln: 0, tick: 0, airborne: false, vy: 0, kx: 0, kz: 0, stuck: 0, route: null, repath: 0, walking: false, walk: 0, amp: 0, last: '' };
+              freeze: 0, poison: 0, stacks: 0, nul: 0, tick: 0, airborne: false, vy: 0, kx: 0, kz: 0, stuck: 0, route: null, repath: 0, walking: false, walk: 0, amp: 0, last: '' };
     b.G = new THREE.Group(); b.model = new THREE.Group(); b.G.add(b.model);   // model rocks/bobs; G handles position + facing
     b.tintMat = lam(c.tint, 0.15);
     b.anim = c.build(b);
@@ -1480,7 +1534,7 @@
   var POISON_MAX_STACKS = 10;
   function statusBot(b, ci, dx, dz) {
     if (!b.alive) return;
-    if (ci === 3) { b.vuln = 3; floatText('VULNERABLE', b.x, b.y + b.h + 1.3, b.z, '#d9a6ff'); }   // void: vulnerable for 3 s (another void hit resets the timer)
+    if (ci === 3) { b.nul = 3; floatText('NULLIFIED', b.x, b.y + b.h + 1.3, b.z, '#d9a6ff'); }   // void: nullified for 3 s (b.nul is that timer; bots are 40% slower meanwhile; another void hit resets it)
     if (ci !== 2) { b.poison = 0; b.stacks = 0; }   // a hit of any other colour cures the poison
     if (ci === 1) b.freeze = 0.75;
     else if (ci === 2) { if (b.poison <= 0) { b.tick = 1; b.stacks = 0; } b.poison = Infinity; b.stacks = Math.min(POISON_MAX_STACKS, b.stacks + 1); showBot(); }
@@ -1525,7 +1579,7 @@
     if (!b.alive) {
       b.respawn -= dt;
       if (b.respawn <= 0) {
-        b.alive = true; b.hp = b.max; b.x = b.spawn[0]; b.z = b.spawn[1]; b.wp = b.spawn[2]; b.y = 0; b.freeze = 0; b.poison = 0; b.stacks = 0; b.vuln = 0; b.airborne = false; b.route = null;
+        b.alive = true; b.hp = b.max; b.x = b.spawn[0]; b.z = b.spawn[1]; b.wp = b.spawn[2]; b.y = 0; b.freeze = 0; b.poison = 0; b.stacks = 0; b.nul = 0; b.airborne = false; b.route = null;
         b.G.visible = true; b.bar.visible = true; showBot();
       }
       return;
@@ -1552,7 +1606,7 @@
       else if (d < 0.3) b.route.shift();
       if (d >= 0.3) {
         b.walking = true;
-        var bx0 = b.x, bz0 = b.z, step = Math.min(d, b.speed * dt);
+        var bx0 = b.x, bz0 = b.z, step = Math.min(d, b.speed * (b.nul > 0 ? 0.6 : 1) * dt);
         b.x += dx / d * step; b.z += dz / d * step; b.G.rotation.y = Math.atan2(-dx, -dz);
         collideBot(b);
         // wedged against something for 0.5 s: plan a fresh route; if that still fails after 3 s, put it back on its path
@@ -1573,7 +1627,7 @@
     var f = Math.max(0, b.hp / b.max);
     b.barFill.scale.x = Math.max(0.001, f); b.barFill.position.x = -0.6 * (1 - f);
     b.barFill.material.color.setHex(f > 0.5 ? 0x4dff88 : f > 0.25 ? 0xffe066 : 0xff4d4d);
-    var tint = b.freeze > 0 ? 0x6ab0ff : b.vuln > 0 ? 0xb04dff : b.poison > 0 ? 0x6aff8a : b.tint;   // blue = frozen, purple = vulnerable, green = poisoned
+    var tint = b.freeze > 0 ? 0x6ab0ff : b.nul > 0 ? 0xb04dff : b.poison > 0 ? 0x6aff8a : b.tint;   // blue = frozen, purple = nullified (void), green = poisoned
     b.tintMat.color.setHex(tint); b.tintMat.emissive.setHex(tint);
   }
   // Bots are simulated by ONE player (the host: whoever has been in the game longest). Everybody else just follows the host's
@@ -1590,7 +1644,7 @@
       }
       if (!was && t.al) { b.G.visible = true; b.bar.visible = true; b.x = t.x; b.y = t.y; b.z = t.z; }
       if (b.hp !== t.hp) { b.hp = t.hp; showBot(); }
-      b.freeze = t.f ? 1 : 0; b.stacks = t.s; b.poison = t.s > 0 ? 1 : 0; b.walking = t.w; if (t.fresh) { if (!(b.vuln > 0 && !t.v && performance.now() - (b.vpT || 0) < 600)) b.vuln = t.v ? 1 : 0; t.fresh = false; }
+      b.freeze = t.f ? 1 : 0; b.stacks = t.s; b.poison = t.s > 0 ? 1 : 0; b.walking = t.w; if (t.fresh) { if (!(b.nul > 0 && !t.v && performance.now() - (b.nulPredT || 0) < 600)) b.nul = t.v ? 1 : 0; t.fresh = false; }
       if (t.al) {
         var k = 1 - Math.exp(-14 * dt);
         if (Math.abs(t.x - b.x) > 6 || Math.abs(t.z - b.z) > 6) { b.x = t.x; b.z = t.z; }
@@ -1602,19 +1656,16 @@
     renderBot(b, dt);
   }
   function applyBotHit(b, amount, label, ci, dx, dz, by) {   // host only: damage + void bonus + colour effect
-    var mult = 1;
-    if (ci !== 3 && b.vuln > 0) { mult = 1.5; b.vuln = 0; }          // vulnerable (void): this hit does x1.5 and ends the vulnerability
     b.lastHit = by;
-    damageBot(b, amount * mult, label, mult > 1 ? '#d9a6ff' : undefined, mult > 1 ? ' ×1.5' : '');
+    damageBot(b, amount, label);
     statusBot(b, ci, dx, dz);
   }
   function hitBot(b, amount, label, ci, dx, dz) {  // we hit a bot: the host applies it, anyone else asks the host to
     if (botHostNow) { applyBotHit(b, amount, label, ci, dx, dz, 'me'); return; }
     if (!b.alive) return;
     var n = Math.round(amount); if (n <= 0) return;
-    var pm = (ci !== 3 && b.vuln > 0) ? 1.5 : 1;                                          // predict the void bonus too
-    if (pm > 1) b.vuln = 0; else if (ci === 3) { b.vuln = 1; b.vpT = performance.now(); }       // (until the host's next snapshot says otherwise)
-    floatText('-' + Math.round(n * pm) + (pm > 1 ? ' ×1.5' : ''), b.x, b.y + b.h + 0.75, b.z, pm > 1 ? '#d9a6ff' : '#ffe066'); sfx('hit', b.x, b.z);   // instant feedback; the real health arrives with the host's next snapshot
+    if (ci === 3) { b.nul = 1; b.nulPredT = performance.now(); }                               // predict the void effect (until the host's next snapshot says otherwise)
+    floatText('-' + n, b.x, b.y + b.h + 0.75, b.z, '#ffe066'); sfx('hit', b.x, b.z);   // instant feedback; the real health arrives with the host's next snapshot
     if (room) room.emit('bhit', { i: bots.indexOf(b), n: n, l: label, ci: ci, dx: +dx.toFixed(2), dz: +dz.toFixed(2) }).catch(function () {});
   }
   function sendBots(now) {
@@ -1622,7 +1673,7 @@
     lastBotSend = now;
     room.emit('bots', { s: bots.map(function (b) {
       return [+b.x.toFixed(2), +b.y.toFixed(2), +b.z.toFixed(2), +b.G.rotation.y.toFixed(2), Math.max(0, Math.round(b.hp)), b.alive ? 1 : 0,
-              b.freeze > 0 ? 1 : 0, b.poison > 0 ? (b.stacks | 0) : 0, b.walking ? 1 : 0, b.vuln > 0 ? 1 : 0];
+              b.freeze > 0 ? 1 : 0, b.poison > 0 ? (b.stacks | 0) : 0, b.walking ? 1 : 0, b.nul > 0 ? 1 : 0];
     }) }).catch(function () {});
   }
   function updateBots(dt) {
@@ -1637,7 +1688,7 @@
       }
     }
     wasBotHost = botHostNow;
-    for (var i = 0; i < bots.length; i++) { if (botHostNow && bots[i].vuln > 0) bots[i].vuln -= dt; updateBot(bots[i], dt); }
+    for (var i = 0; i < bots.length; i++) { if (botHostNow && bots[i].nul > 0) bots[i].nul -= dt; updateBot(bots[i], dt); }
   }
   showBot();
   // ---- Player health ----
@@ -1745,8 +1796,54 @@
       menuOpen = false; menuEl.style.display = 'none';
       if (lock && canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (e) {} }
     }
-    window.toggleMenuFromPad = function () { if (menuOpen) closeMenu(false); else openMenu(); };
-    document.getElementById('menuPlay').addEventListener('click', function () { AUDIO.unlock(); closeMenu(true); });
+    function resultUp() { return !!resEl && resEl.style.display === 'flex'; }      // the victory / defeat screen is showing: only its buttons work
+    window.toggleMenuFromPad = function () { if (resultUp()) return; if (menuOpen) closeMenu(false); else openMenu(); };
+    document.getElementById('menuPlay').addEventListener('click', function () { AUDIO.unlock(); if (matchOver) resetMatch(); closeMenu(true); });
+    // ---- game mode picker, result screen, replay ----
+    var gmMode = document.getElementById('gmMode'), gmTarget = document.getElementById('gmTarget'), gmNote = document.getElementById('gmNote');
+    var resEl = document.getElementById('result'), resRows = document.getElementById('resRows');
+    var GM_DEFAULT = [0, 500, 5, 10];
+    function syncGmControls() {                    // show the real rules; only the host can change them while others are connected
+      var r = rules(), mine = !room || botHost();
+      gmMode.disabled = !mine; gmTarget.disabled = !mine || r.mode === 0;
+      if (document.activeElement !== gmMode) gmMode.value = String(r.mode);
+      if (document.activeElement !== gmTarget) gmTarget.value = r.mode ? String(r.target) : '';
+      gmNote.textContent = !mine ? 'The host (whoever has been here longest) picks the game mode.' :
+        r.mode === 0 ? 'No goal: just play.' : 'First to reach ' + r.target + (r.mode === 1 ? ' points' : r.mode === 2 ? ' in a row (player KOs without going down)' : ' player KOs') + ' wins.';
+      updateKillHud();
+    }
+    gmMode.addEventListener('change', function () { gm.mode = gmMode.value | 0; if (!gm.t[gm.mode]) gm.t[gm.mode] = GM_DEFAULT[gm.mode]; syncGmControls(); });
+    gmTarget.addEventListener('input', function () { var v = Math.max(1, Math.min(9999, gmTarget.value | 0)); if (gm.mode) { gm.t[gm.mode] = v; } updateKillHud(); });
+    gmTarget.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    gmMode.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    function resetMatch() {                        // fresh stats, starting loadout, full health, bots restored (by whoever runs them)
+      pKills = 0; bKills = 0; deaths = 0; streak = 0; bestStreak = 0; kills = 0; lastAtk = null;
+      weapon = 0; colorIdx = 1; ability = 1; abilityCd = 0; jetFuel = JET_MAX;
+      freezeT = 0; poisonT = 0; poisonStacks = 0; nullT = 0; kbActive = false; dashT = 0; velY = 0; mvx = 0; mvz = 0;
+      var cr = randomCorner(); pos.set(cr[0], EYE, cr[1]);
+      setClass(1, true); showWeapon(); showAbility(); showHp();
+      if (botHostNow) for (var i = 0; i < bots.length; i++) {
+        var b = bots[i]; b.alive = true; b.hp = b.max; b.x = b.spawn[0]; b.z = b.spawn[1]; b.wp = b.spawn[2]; b.y = 0; b.freeze = 0; b.poison = 0; b.stacks = 0; b.nul = 0; b.airborne = false; b.route = null;
+        b.G.visible = true; b.bar.visible = true;
+      }
+      matchOver = false; updateKillHud();
+    }
+    endMatchHook = function (iWon, winnerName) {
+      matchOver = true; menuOpen = true; wantFire = false; menuEl.style.display = 'none';
+      if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+      var r = rules();
+      if (iWon) { sfx('kill'); if (room) room.emit('end', { w: myPeerId() }).catch(function () {}); }
+      resEl.className = iWon ? 'win' : 'lose'; resEl.style.display = 'flex';
+      document.getElementById('resTitle').textContent = iWon ? 'VICTORY' : 'DEFEAT';
+      document.getElementById('resSub').textContent = (iWon ? 'You' : winnerName || 'Another player') + (iWon ? ' reached ' : ' reached ') +
+        (r.mode === 1 ? r.target + ' points' : r.mode === 2 ? 'a ' + r.target + ' kill streak' : r.target + ' player KOs') + '.';
+      while (resRows.firstChild) resRows.removeChild(resRows.firstChild);
+      [['Your score', myScore()], ["Players KO'd", pKills], ["Bots KO'd", bKills], ['Deaths', deaths], ['Best streak', bestStreak]].forEach(function (a) {
+        var tr = document.createElement('tr'); cell(tr, a[0]); cell(tr, String(a[1]), 'n'); resRows.appendChild(tr);
+      });
+    };
+    document.getElementById('resAgain').addEventListener('click', function () { resEl.style.display = 'none'; resetMatch(); closeMenu(true); });
+    document.getElementById('resMenu').addEventListener('click', function () { resEl.style.display = 'none'; menuOpen = false; openMenu(); });
     document.getElementById('menuBtn').addEventListener('click', function () { openMenu(); this.blur(); });
     document.getElementById('menuSound').addEventListener('click', function () { AUDIO.toggle(); AUDIO.refresh(); this.blur(); });
     document.addEventListener('pointerlockchange', function () {
@@ -1757,9 +1854,10 @@
       if (e.repeat) return;
       if (e.target && e.target.tagName === 'INPUT') return;
       if (e.code === 'Escape') openMenu();
-      else if (e.code === 'KeyP') { if (menuOpen) closeMenu(false); else openMenu(); }
+      else if (e.code === 'KeyP') { if (resultUp()) return; if (menuOpen) closeMenu(false); else openMenu(); }
     });
-    setInterval(function () { if (menuOpen) renderScores(); }, 500);
+    setInterval(function () { if (menuOpen) renderScores(); syncGmControls(); }, 500);
+    syncGmControls();
     // Tab: hold to see the stats board
     var sbEl = document.getElementById('sb'), sbRows = document.getElementById('sbRows'), sbOn = false;
     function renderBoard() {
@@ -1773,14 +1871,15 @@
                       pk: Math.max(0, num(s.pk, 0) | 0), bk: Math.max(0, num(s.bk, 0) | 0), dt: Math.max(0, num(s.dt, 0) | 0), bs: Math.max(0, num(s.bs, 0) | 0), me: false });
         }
       }
-      rows.sort(function (a, b) { return (b.pk - a.pk) || (b.bk - a.bk) || (a.dt - b.dt); });
+      rows.forEach(function (r) { r.sc = scoreOf(r.pk, r.bk, r.dt, r.bs); });
+      rows.sort(function (a, b) { return (b.sc - a.sc) || (b.pk - a.pk) || (a.dt - b.dt); });
       while (sbRows.firstChild) sbRows.removeChild(sbRows.firstChild);
       rows.forEach(function (r) {
         var tr = document.createElement('tr'), td = cell(tr, ''); if (r.me) tr.className = 'me';
         var dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = PCOLORS[r.u] !== undefined ? css(PCOLORS[r.u]) : '#888'; td.appendChild(dot);
         td.appendChild(document.createTextNode(r.id + (r.me ? ' (you)' : '')));
         cell(tr, CLASSES[r.t] ? CLASSES[r.t].name : '?');
-        cell(tr, String(r.pk), 'n'); cell(tr, String(r.bk), 'n'); cell(tr, String(r.dt), 'n'); cell(tr, String(r.bs), 'n');
+        cell(tr, String(r.sc), 'n'); cell(tr, String(r.pk), 'n'); cell(tr, String(r.bk), 'n'); cell(tr, String(r.dt), 'n'); cell(tr, String(r.bs), 'n');
         sbRows.appendChild(tr);
       });
     }
@@ -1793,7 +1892,7 @@
   })();
   var HP_MAX = 200, hp = HP_MAX, hpEl = document.getElementById('hp');
   var freezeT = 0, poisonT = 0, poisonStacks = 0, poisonTick = 0, poisonSrc = null, kbActive = false, kbx = 0, kbz = 0;
-  var kills = 0, lastAtk = null, lastAtkT = 0, vulnT = 0;   // vulnT: seconds left of 'vulnerable' (set by void hits)
+  var kills = 0, lastAtk = null, lastAtkT = 0, nullT = 0;   // nullT: seconds left of 'nullified' (void hits): no movement ability, no sprint
   var hbFill = document.querySelector('#hpbar .fill'), hbLag = document.querySelector('#hpbar .lag'), hbTxt = document.querySelector('#hpbar .txt');
   function showHp() {
     hpEl.innerHTML = '<b>HP:</b> ' + Math.ceil(hp) + '/' + HP_MAX;
@@ -1801,7 +1900,7 @@
     hbFill.style.transform = 'scaleX(' + f + ')';
     hbLag.style.transform = 'scaleX(' + f + ')';               // white trail catches up after a short delay when you take damage
     hbFill.style.backgroundColor = f > 0.5 ? '#4dff88' : f > 0.25 ? '#ffe066' : '#ff4d4d';
-    hbTxt.textContent = Math.max(0, Math.ceil(hp)) + ' / ' + HP_MAX + (freezeT > 0 ? '  ·  FROZEN' : '') + (vulnT > 0 ? '  ·  VULNERABLE' : '') + (poisonT > 0 ? '  ·  POISON x' + poisonStacks : '');
+    hbTxt.textContent = Math.max(0, Math.ceil(hp)) + ' / ' + HP_MAX + (freezeT > 0 ? '  ·  FROZEN' : '') + (nullT > 0 ? '  ·  NULLIFIED' : '') + (poisonT > 0 ? '  ·  POISON x' + poisonStacks : '');
   }
   // Status effects on you (from other players' shots and waves; same colours as on the bots):
   // blue = frozen 0.75 s (can't move, jump or use your ability, you can still look and shoot),
@@ -1810,20 +1909,20 @@
   // red = knockback about 9 m with a hop.
   var PLAYER_POISON_SECS = Infinity, PLAYER_POISON_MAX = 5;   // poison never wears off by itself
   function damagePlayer(a, quiet, src, label) {      // returns true if this knocked you out
+    if (matchOver) return false;                     // the match is decided: nothing counts any more
     a = Math.max(0, a);
     if (src && src !== 'me' && a > 0) { lastAtk = src; lastAtkT = performance.now(); }   // remember who to credit if this kills us
     hp -= a; if (!quiet) hurt(); else if (a > 0) sfx('tick');
-    if (room && src && src !== 'me' && a > 0) room.emit('dmg', { to: src, n: a, k: label && label.indexOf('poison') === 0 ? 'poison' : '', x: label && label.indexOf('x1.5') >= 0 ? 1 : 0 }).catch(function () {});
+    if (room && src && src !== 'me' && a > 0) room.emit('dmg', { to: src, n: a, k: label && label.indexOf('poison') === 0 ? 'poison' : '' }).catch(function () {});
     var died = false;
     if (hp <= 0) {                                   // down: back to a random corner with full health
       died = true; sfx('down'); deaths++; streak = 0;
       var by = (performance.now() - lastAtkT < 15000) ? lastAtk : null; lastAtk = null;
       if (room) room.emit('ko', { p: [+pos.x.toFixed(2), +(pos.y - EYE).toFixed(2), +pos.z.toFixed(2)], by: by }).catch(function () {});
       hp = HP_MAX; velY = 0; mvx = 0; mvz = 0;
-      freezeT = 0; poisonT = 0; poisonStacks = 0; vulnT = 0; kbActive = false; dashT = 0; jetFuel = JET_MAX;
+      freezeT = 0; poisonT = 0; poisonStacks = 0; nullT = 0; kbActive = false; dashT = 0; jetFuel = JET_MAX;
       var cr = randomCorner(); pos.set(cr[0], EYE, cr[1]);
-      var nc; do { nc = Math.floor(Math.random() * CLASSES.length); } while (nc === pc && CLASSES.length > 1);
-      setClass(nc); hp = HP_MAX;                     // you come back as a different character
+      applyCatchupLoadout();                         // the further behind you are on the scoreboard, the better your new loadout
     }
     showHp();
     return died;
@@ -1838,13 +1937,8 @@
     var l = free.length ? free : cs;
     return l[Math.floor(Math.random() * l.length)];
   }
-  function vulnMult(ci) {                            // a vulnerable player takes x1.5 from the next hit that isn't void
-    if (ci === 3) return 1;
-    if (vulnT > 0) { vulnT = 0; showHp(); return 1.5; }
-    return 1;
-  }
   function statusMe(ci, dx, dz, src) {
-    if (ci === 3) { vulnT = 3; sfx('freeze'); }       // void: vulnerable for 3 s (another void hit just resets the timer)
+    if (ci === 3) { nullT = 3; dashT = 0; sfx('freeze'); showHp(); }       // void: no movement ability or sprint for 3 s (another void hit resets the timer)
     if (ci !== 2) { poisonT = 0; poisonStacks = 0; }  // a hit of any other colour cures the poison
     if (ci === 1) { freezeT = 0.75; mvx = 0; mvz = 0; dashT = 0; sfx('freeze'); }
     else if (ci === 2) {
@@ -1857,8 +1951,7 @@
     showHp();
   }
   function hitByShot(s, direct, x, z) {              // an enemy projectile hit us (direct) or exploded next to us
-    var m = vulnMult(s.ci);
-    var died = damagePlayer((direct ? s.dmg : s.dmg * 0.5) * m, false, s.owner, (s.orb ? 'orb' : s.rocket ? 'rocket' : 'bomb') + (direct ? '' : ' splash') + (m > 1 ? ' x1.5' : ''));
+    var died = damagePlayer(direct ? s.dmg : s.dmg * 0.5, false, s.owner, (s.orb ? 'orb' : s.rocket ? 'rocket' : 'bomb') + (direct ? '' : ' splash'));
     if (!died) statusMe(s.ci, direct ? s.v.x : pos.x - x, direct ? s.v.z : pos.z - z, s.owner);
   }
   function healPlayer(a) { hp = Math.min(HP_MAX, hp + a); poisonT = 0; poisonStacks = 0; showHp(); }   // a heal cross also cures poison
@@ -1880,14 +1973,49 @@
     kset(kit.F, C.icon, C.name, C.css);
     showHp();
   }
-  setClass(Math.floor(Math.random() * CLASSES.length), true);
+  // ---- Catch-up loadouts ----
+  // Everyone starts with the weakest of each: Penguin, Freeze, Lob, Dash. Tiers below run worst -> best (index 0..3).
+  var FORM_TIERS = [1, 3, 2, 0];        // Penguin, T-Rex, Jack, Gnome            (indices into CLASSES)
+  var ELEM_TIERS = [1, 3, 0, 2];        // Freeze, Void, Fire, Poison              (indices into COLORS)
+  var WEAP_TIERS = [0, 1, 3, 2];        // Lob bomb, Missile, Orb, Wave            (indices into WEAPONS)
+  var ABIL_TIERS = [1, 2, 0, 3];        // Dash, Teleport, Extra jump, Jetpack     (indices into ABILITIES)
+  var CATCHUP_PTS = 80;                 // each 80 points behind the leader is worth about one tier
+  function myScore() { return scoreOf(pKills, bKills, deaths, bestStreak); }
+  function bestScore() {                // the highest score on the board (ours included)
+    var best = myScore();
+    if (room) {
+      var l = room.peers();
+      for (var i = 0; i < l.length; i++) {
+        var p = l[i]; if (p.isMe) continue;
+        var s = p.presence || {}; if (typeof s.x !== 'number') continue;
+        best = Math.max(best, scoreOf(Math.max(0, num(s.pk, 0) | 0), Math.max(0, num(s.bk, 0) | 0), Math.max(0, num(s.dt, 0) | 0), Math.max(0, num(s.bs, 0) | 0)));
+      }
+    }
+    return best;
+  }
+  function rollTier(level) {            // the gap sets the tier; a random +-1 keeps it unpredictable
+    return Math.max(0, Math.min(3, Math.round(level + (Math.random() * 2 - 1))));
+  }
+  function applyCatchupLoadout() {
+    var gap = Math.max(0, bestScore() - myScore()), level = gap / CATCHUP_PTS;
+    var tf = rollTier(level), te = rollTier(level), tw = rollTier(level), ta = rollTier(level);
+    setClass(FORM_TIERS[tf]); hp = HP_MAX;
+    colorIdx = ELEM_TIERS[te]; weapon = WEAP_TIERS[tw]; ability = ABIL_TIERS[ta]; jetFuel = JET_MAX; abilityCd = 0;
+    showWeapon(); showAbility();
+    var m = document.getElementById('loadoutMsg');
+    if (m) {
+      m.textContent = 'New loadout: ' + CLASSES[pc].name + ' · ' + COLORS[colorIdx].name.replace('Red', 'Fire').replace('Blue', 'Ice').replace('Green', 'Poison') + ' · ' + WEAPONS[weapon].name + ' · ' + ABILITIES[ability].name +
+                      (gap > 0 ? '  (catch-up: ' + Math.round(gap) + ' pts behind)' : '');
+      m.style.opacity = '1'; clearTimeout(m._t); m._t = setTimeout(function () { m.style.opacity = '0'; }, 4500);
+    }
+  }
+  setClass(1, true);                    // Penguin to start (colour, weapon and ability start at Freeze, Lob, Dash too)
 
   // ---- Heal boxes ----
   // No host needed: a new box spawns every 8 s at a position worked out from the clock, so every player's
   // browser agrees where and when. It shrinks over 24 s; heal = 80 HP x its current size. Taking one is local.
   var HEAL_SLOT = 8000, HEAL_LIFE = 24000, HEAL_MAX = 80;
   var healBoxes = {}, healTaken = {};
-  var healGeo = new THREE.BoxGeometry(1, 1, 1);
   function makeCross() {                                   // a plus-shaped medical cross, 1 m across
     var g = new THREE.Group();
     g.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.36, 0.36), healMat));
@@ -1952,7 +2080,6 @@
   // rolls you a random weapon + colour + ability. Manual switching is gone: loot boxes are the only way to change kit.
   var LOOT_SLOT = 15000, LOOT_LIFE = 45000;
   var lootBoxes = {}, lootTaken = {};
-  var lootMat = new THREE.MeshLambertMaterial({ color: 0x8b5a2b, emissive: 0x8b5a2b, emissiveIntensity: 0.35 });
   var chestGoldMat = new THREE.MeshLambertMaterial({ color: 0xffc83d, emissive: 0xffc83d, emissiveIntensity: 0.35 });
   var chestBodyMat = new THREE.MeshLambertMaterial({ color: 0x8b5a2b, emissive: 0x6b3f16, emissiveIntensity: 0.35 });
   function halfCyl(r, len, mat) {                          // top half of a cylinder lying along x
@@ -2063,8 +2190,7 @@
     if (dist < 0.01 || Math.abs(dist - o.r) > 1.2) return;
     if (vp.dot(o.f) / dist < 0.707) return;
     o.hitMe = true;
-    var rm = vulnMult(o.ci);
-    if (!damagePlayer(RING_DMG * (COLOR_DMG[o.ci] || 1) * rm, false, o.owner, rm > 1 ? 'ring x1.5' : 'ring')) statusMe(o.ci, pos.x - o.org.x, pos.z - o.org.z, o.owner);
+    if (!damagePlayer(RING_DMG * (COLOR_DMG[o.ci] || 1), false, o.owner, 'ring')) statusMe(o.ci, pos.x - o.org.x, pos.z - o.org.z, o.owner);
   }
   function updateRings(dt) {
     for (var i = rings.length - 1; i >= 0; i--) {
@@ -2154,7 +2280,10 @@
       freezeT -= dt; mx = 0; mz = 0; jump = false; sprint = false; abUse = false; mvx = 0; mvz = 0;
       if (freezeT <= 0) showHp();
     }
-    if (vulnT > 0) { vulnT -= dt; if (vulnT <= 0) showHp(); }
+    if (nullT > 0) {                                  // void: no sprint, no movement ability (extra jump / dash / teleport / jetpack)
+      nullT -= dt; sprint = false; abUse = false; dashT = 0;
+      if (nullT <= 0) showHp();
+    }
     if (poisonT > 0) {
       poisonT -= dt; poisonTick -= dt;
       if (poisonTick <= 0) { poisonTick += 1; damagePlayer(2 * poisonStacks, true, poisonSrc, 'poison x' + poisonStacks); }
@@ -2217,7 +2346,7 @@
     collideShots(dt);
     updateShots(dt);
     updateBursts(dt);
-    updateFx(dt); updateVfx(dt);
+    updateFx(dt); updateVfx(dt); checkWin();
     updateBots(dt);
     sendBots(now);
     updateFloaters(dt);
