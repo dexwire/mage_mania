@@ -187,7 +187,7 @@
     <h2>Map</h2>
     <div class="row"><select id="mapSelect" aria-label="Map"><option value="0">Castle</option><option value="1">Sky islands</option></select></div>
     <h2>Game mode</h2>
-    <div class="row"><select id="gmMode" aria-label="Game mode"><option value="0">Free play (no goal)</option><option value="1">First to a score</option><option value="2">First to a kill streak</option><option value="3">First to player KOs</option><option value="4">Control points (Sky islands, T-Rex)</option><option value="5">Coin rush (Gnome, jump, lob, ice)</option></select><input id="gmTarget" type="number" min="1" max="9999" step="1" aria-label="Target"></div>
+    <div class="row"><select id="gmMode" aria-label="Game mode"><option value="0">Free play (no goal)</option><option value="1">First to a score</option><option value="2">First to a kill streak</option><option value="3">First to player KOs</option><option value="4">Control points (Sky islands, T-Rex)</option><option value="5">Coin rush (Gnome, jump, missile, void)</option></select><input id="gmTarget" type="number" min="1" max="9999" step="1" aria-label="Target"></div>
     <p id="gmNote"></p>
     <div class="row"><button id="menuSound" type="button">Sound: on</button></div>
     <h2>Play with friends</h2>
@@ -667,7 +667,7 @@
     var id = String(myPeerId() || ''), h = 0; for (var k = 0; k < id.length; k++) h += id.charCodeAt(k);
     return h % 2;
   }
-  function applyCoinLoadout() { setClass(0); hp = HP_MAX; colorIdx = 1; weapon = 0; ability = 0; jetFuel = JET_MAX; abilityCd = 0; showWeapon(); showAbility(); showHp(); }   // Gnome, extra jump, lob bomb, freeze
+  function applyCoinLoadout() { setClass(0); hp = HP_MAX; colorIdx = 3; weapon = 1; ability = 0; jetFuel = JET_MAX; abilityCd = 0; showWeapon(); showAbility(); showHp(); }   // Gnome, extra jump, missile, void
   function updateCoin() {
     var want = rules().mode === 5;
     if (want === coinActive) return;
@@ -2140,7 +2140,7 @@
       if (document.activeElement !== gmMode) gmMode.value = String(r.mode);
       if (document.activeElement !== gmTarget) gmTarget.value = r.mode ? String(r.target) : '';
       gmNote.textContent = !mine ? 'The host (whoever has been here longest) picks the map and game mode.' :
-        r.mode === 5 ? 'Everyone is a Gnome with extra jump, lob bombs and ice. A bot KO is worth 1 coin; knocking out a player takes ALL their coins. First to ' + r.target + ' coins wins.' : r.mode === 4 ? 'Sky islands. Everyone is a T-Rex with fire missiles and a jetpack. Bots are T-Rexes here and do not affect capture. Hold each point for 5 s uncontested; the first team to ' + r.target + ' points wins.' : r.mode === 0 ? 'No goal: just play.' : 'First to reach ' + r.target + (r.mode === 1 ? ' points' : r.mode === 2 ? ' in a row (player KOs without going down)' : ' player KOs') + ' wins.';
+        r.mode === 5 ? 'Everyone is a Gnome with extra jump, missiles and void. A bot KO is worth 1 coin; knocking out a player takes ALL their coins. First to ' + r.target + ' coins wins.' : r.mode === 4 ? 'Sky islands. Everyone is a T-Rex with fire missiles and a jetpack. Bots are T-Rexes here and do not affect capture. Hold each point for 5 s uncontested; the first team to ' + r.target + ' points wins.' : r.mode === 0 ? 'No goal: just play.' : 'First to reach ' + r.target + (r.mode === 1 ? ' points' : r.mode === 2 ? ' in a row (player KOs without going down)' : ' player KOs') + ' wins.';
       updateKillHud();
     }
     gmMode.addEventListener('change', function () { gm.mode = gmMode.value | 0; if (!gm.t[gm.mode]) gm.t[gm.mode] = GM_DEFAULT[gm.mode]; if (gm.mode === 4) { mapSel = 1; mapSelect.value = '1'; } syncGmControls(); });
