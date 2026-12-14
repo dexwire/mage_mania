@@ -59,6 +59,10 @@
   #result .row { display: flex; gap: 8px; }
   #result button { flex: 1; font: 600 15px/1 system-ui, sans-serif; padding: 13px; border-radius: 8px; cursor: pointer; color: var(--hud-fg); background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.5); }
   #result button.big { background: #4d7cff; color: #fff; border-color: #4d7cff; }
+  #cpHud { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 44px); z-index: 4; display: none; pointer-events: none; text-align: center; font: 700 13px/1.3 system-ui, sans-serif; }
+  #cpHud .cps { display: inline-block; padding: 5px 12px; border-radius: 8px; background: var(--hud-bg); border: 1px solid rgba(128,128,128,0.5); margin-bottom: 4px; }
+  #cpHud .cpr { display: flex; gap: 6px; justify-content: center; }
+  #cpHud .cpi { padding: 4px 10px; border-radius: 8px; background: var(--hud-bg); color: var(--hud-fg); border: 2px solid #888; min-width: 88px; }
   #loadoutMsg {
     position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 52px); z-index: 6; opacity: 0; transition: opacity 0.4s;
     font: 600 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--hud-fg); background: var(--hud-bg); text-align: center;
@@ -161,6 +165,7 @@
 <div id="flash"></div>
 <button id="hudToggle" type="button" aria-expanded="false" aria-controls="hud">Info &amp; controls<span class="arr">&#9662;</span></button>
 <div id="killHud">Kills: 0</div>
+<div id="cpHud"><div class="cps"></div><div class="cpr"><div class="cpi"><span></span></div><div class="cpi"><span></span></div><div class="cpi"><span></span></div></div></div>
 <div id="loadoutMsg"></div>
 <div id="result"><div class="card"><h1 id="resTitle"></h1><p id="resSub"></p><table><tbody id="resRows"></tbody></table>
   <div class="row"><button id="resAgain" class="big" type="button">Play again</button><button id="resMenu" type="button">Menu</button></div></div></div>
@@ -179,8 +184,10 @@
   <div class="card">
     <h1>Mage Mania</h1>
     <button id="menuPlay" class="big" type="button">Play</button>
+    <h2>Map</h2>
+    <div class="row"><select id="mapSelect" aria-label="Map"><option value="0">Castle</option><option value="1">Sky islands</option></select></div>
     <h2>Game mode</h2>
-    <div class="row"><select id="gmMode" aria-label="Game mode"><option value="0">Free play (no goal)</option><option value="1">First to a score</option><option value="2">First to a kill streak</option><option value="3">First to player KOs</option></select><input id="gmTarget" type="number" min="1" max="9999" step="1" aria-label="Target"></div>
+    <div class="row"><select id="gmMode" aria-label="Game mode"><option value="0">Free play (no goal)</option><option value="1">First to a score</option><option value="2">First to a kill streak</option><option value="3">First to player KOs</option><option value="4">Control points (Sky islands, T-Rex)</option></select><input id="gmTarget" type="number" min="1" max="9999" step="1" aria-label="Target"></div>
     <p id="gmNote"></p>
     <div class="row"><button id="menuSound" type="button">Sound: on</button></div>
     <h2>Play with friends</h2>
@@ -228,7 +235,7 @@
   var camera = new THREE.PerspectiveCamera(75, 1, 0.1, 200);
   scene.add(camera);
   // Semi-dark lighting: dim ambient + a soft directional fill, so walls keep some shading
-  scene.add(new THREE.AmbientLight(0x8890b8, 0.25));
+  var ambient = new THREE.AmbientLight(0x8890b8, 0.25); scene.add(ambient);
   var fill = new THREE.DirectionalLight(0x8fa0ff, 0.12); fill.position.set(0.4, 1, 0.6); scene.add(fill);
 
   camera.add(new THREE.PointLight(0xffe2b0, 0.6, 14, 1.5));   // faint glow right around you
@@ -284,10 +291,12 @@
     }
     speckle(cx, 600, 0.18);
   });
+  var castleG = new THREE.Group(); scene.add(castleG);   // all castle meshes + lanterns live here so the map can be swapped
   var floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshLambertMaterial({ map: floorTex }));
   floorTex.repeat.set(20, 20);
-  floorMesh.rotation.x = -Math.PI / 2; scene.add(floorMesh);
+  floorMesh.rotation.x = -Math.PI / 2; castleG.add(floorMesh);
   var WALL_H = 5, groundH = 0;     // groundH: height of whatever you're standing on (0 = floor)
+  var curMap = 0, FLOOR = true, BX = 19.6, BZ = 39.6;     // map 0 = castle (solid floor), 1 = sky islands (no floor, fall = KO)
   // Rectangular figure-eight: a 40 x 80 outer rectangle with two enclosed rooms (the eyes of the 8)
   // and an open crossing between them. Each wall is [xMin, xMax, zMin, zMax]. Each room has two doorways.
   var WALLS = [
@@ -312,18 +321,19 @@
   var woodMat = new THREE.MeshLambertMaterial({ map: woodTex });
   [[-20, 0x3a1219], [20, 0x14233d]].forEach(function (f) {        // carpeted room floors (crimson / royal blue)
     var fl = new THREE.Mesh(new THREE.PlaneGeometry(18, 22), new THREE.MeshLambertMaterial({ color: f[1] }));
-    fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0.02, f[0]); scene.add(fl);
+    fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0.02, f[0]); castleG.add(fl);
   });
   function collidePlayer() {                    // circle-vs-box push-out, so you slide along walls
     var R = CLASSES[pc].R;
-    groundH = 0;
-    var feet = pos.y - EYE;
+    groundH = FLOOR ? 0 : -1e9;
+    var feet = pos.y - EYE, ph = CLASSES[pc].h;
     for (var i = 0; i < WALLS.length; i++) {
       var w = WALLS[i];
       var cx = Math.max(w[0], Math.min(pos.x, w[1])), cz = Math.max(w[2], Math.min(pos.z, w[3]));
       var dx = pos.x - cx, dz = pos.z - cz, d2 = dx * dx + dz * dz;
       if (d2 >= R * R) continue;
       var h = w[4] || WALL_H;
+      if (w[5] !== undefined && feet + ph <= w[5] + 0.05) continue;   // floating slab above your head: walk underneath
       // landing on / standing on top of a wall (falling and within 0.5 m of the top) instead of being shoved sideways
       if (feet >= h - 0.05 || (velY <= 0 && feet >= h - 0.5)) { if (h > groundH) groundH = h; continue; }
       if (d2 > 1e-8) { var d = Math.sqrt(d2), push = R - d; pos.x += dx / d * push; pos.z += dz / d * push; }
@@ -332,8 +342,8 @@
         if (m === l) pos.x = w[0] - R; else if (m === r) pos.x = w[1] + R; else if (m === t) pos.z = w[2] - R; else pos.z = w[3] + R;
       }
     }
-    pos.x = Math.max(-19.6, Math.min(19.6, pos.x));
-    pos.z = Math.max(-39.6, Math.min(39.6, pos.z));
+    pos.x = Math.max(-BX, Math.min(BX, pos.x));
+    pos.z = Math.max(-BZ, Math.min(BZ, pos.z));
   }                                  // (walls are defined above)
   // Wooden posts (solid, 2.2 m): [x, z, carries a light?] - they hold lanterns, see below
   var POSTS = [[-7, 6, true], [7, -6, true], [0, -20], [0, 20]];
@@ -351,23 +361,24 @@
     var geo = new THREE.BoxGeometry(sx, sy, sz); tileBox(geo, sx, sy, sz, wood ? 1.6 : 3);
     var m = new THREE.Mesh(geo, wood ? woodMat : stoneMat);
     m.position.set((w[0] + w[1]) / 2, sy / 2, (w[2] + w[3]) / 2);
-    scene.add(m);
+    castleG.add(m);
   }
+  var CASTLE_WALLS = WALLS.slice();
   // ---- Castle dressing: battlements, corner towers, wooden lintels, banners and lanterns ----
   var ironMat = new THREE.MeshLambertMaterial({ color: 0x1c1c22 });
   (function () {                                       // battlements along the top of the outer wall (decoration only)
     var im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), stoneMat, 120), d = new THREE.Object3D(), n = 0, i;
     for (i = 0; i < 40; i++) for (var sx = -1; sx <= 1; sx += 2) { d.position.set(20.5 * sx, 5.5, -39 + i * 2); d.updateMatrix(); im.setMatrixAt(n++, d.matrix); }
     for (i = 0; i < 20; i++) for (var sz = -1; sz <= 1; sz += 2) { d.position.set(-19 + i * 2, 5.5, 40.5 * sz); d.updateMatrix(); im.setMatrixAt(n++, d.matrix); }
-    scene.add(im);
+    castleG.add(im);
     var roofMat = new THREE.MeshLambertMaterial({ color: 0x3a2a34 });
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {      // corner towers, flush with the arena corners
-      var t = new THREE.Mesh(new THREE.BoxGeometry(2, 7.5, 2), stoneMat); t.position.set(21 * c[0], 3.75, 41 * c[1]); scene.add(t);
-      var r = new THREE.Mesh(new THREE.ConeGeometry(1.8, 2.4, 8), roofMat); r.position.set(21 * c[0], 8.7, 41 * c[1]); scene.add(r);
+      var t = new THREE.Mesh(new THREE.BoxGeometry(2, 7.5, 2), stoneMat); t.position.set(21 * c[0], 3.75, 41 * c[1]); castleG.add(t);
+      var r = new THREE.Mesh(new THREE.ConeGeometry(1.8, 2.4, 8), roofMat); r.position.set(21 * c[0], 8.7, 41 * c[1]); castleG.add(r);
     });
     [[0, 3.6, -8.5, 4.4, 1.3], [0, 3.6, 8.5, 4.4, 1.3], [-9.5, 3.6, -20, 1.3, 4.4], [9.5, 3.6, 20, 1.3, 4.4]].forEach(function (l) {   // wooden beams over the doorways
       var g = new THREE.BoxGeometry(l[3], 0.4, l[4]); tileBox(g, l[3], 0.4, l[4], 1.6);
-      var b = new THREE.Mesh(g, woodMat); b.position.set(l[0], l[1], l[2]); scene.add(b);
+      var b = new THREE.Mesh(g, woodMat); b.position.set(l[0], l[1], l[2]); castleG.add(b);
     });
   })();
   var bannerTex = (function () {
@@ -388,7 +399,7 @@
     g.add(new THREE.Mesh(new THREE.PlaneGeometry(1.5, 3), bannerMat));
     var rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.8, 6), new THREE.MeshLambertMaterial({ color: 0xb08a2e }));
     rod.rotation.z = Math.PI / 2; rod.position.y = 1.5; g.add(rod);
-    scene.add(g);
+    castleG.add(g);
   }
   [[-19.94, -14, Math.PI / 2], [-19.94, 16, Math.PI / 2], [19.94, -26, -Math.PI / 2], [19.94, 22, -Math.PI / 2],
    [0, -39.94, 0], [-14, -39.94, 0], [0, 39.94, Math.PI], [14, 39.94, Math.PI]].forEach(function (b) { addBanner(b[0], b[1], b[2]); });
@@ -396,7 +407,7 @@
   var flameMat = new THREE.MeshBasicMaterial({ color: 0xffb347 }), haloGeo = new THREE.SphereGeometry(0.55, 12, 8);
   var lanterns = [];
   function addLantern(x, y, z, lit, dx, dz) {          // dx/dz: direction away from the wall it hangs on (omit for a post-top lantern)
-    var g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+    var g = new THREE.Group(); g.position.set(x, y, z); castleG.add(g);
     function part(geo, mat, px, py, pz) { var m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); g.add(m); return m; }
     part(new THREE.BoxGeometry(0.18, 0.3, 0.18), flameMat, 0, 0, 0);
     part(new THREE.BoxGeometry(0.28, 0.05, 0.28), ironMat, 0, -0.19, 0);
@@ -425,6 +436,143 @@
   });
   POSTS.forEach(function (p) { addLantern(p[0], 2.4, p[1], !!p[2]); });          // lantern on top of each wooden post
 
+  // ======================= SKY ISLANDS MAP =======================
+  // Floating islands on four levels (0, 3, 6, 9 m, plus a 11 m summit), joined by stair-bridges and flat bridges. There is no floor:
+  // fall off and you go down (the void is a knock-out; knocking a bot off counts as a kill). Walls here are [x0, x1, z0, z1, top, base].
+  var ISL = { walls: [], corners: [[-18, 40, 0], [18, 40, 0], [-18, -40, 0], [18, -40, 0]], paths: [], spawns: [], spots: [] };
+  var islandG = new THREE.Group(); islandG.visible = false; scene.add(islandG);
+  var grassTex = canvasTex(function (cx) {
+    cx.fillStyle = '#4f9a3c'; cx.fillRect(0, 0, 128, 128);
+    for (var i = 0; i < 900; i++) { var g = 120 + (Math.random() * 70 | 0); cx.fillStyle = 'rgba(' + (g * 0.45 | 0) + ',' + g + ',' + (g * 0.35 | 0) + ',0.35)'; cx.fillRect(Math.random() * 128, Math.random() * 128, 2, 4); }
+    for (i = 0; i < 14; i++) { cx.fillStyle = ['#fff3a0', '#ffd0ef', '#ffffff'][i % 3]; cx.fillRect(Math.random() * 126, Math.random() * 126, 2, 2); }
+  });
+  var rockTex = canvasTex(function (cx) {
+    cx.fillStyle = '#7b6f68'; cx.fillRect(0, 0, 128, 128);
+    for (var i = 0; i < 70; i++) { var l = 80 + (Math.random() * 60 | 0); cx.fillStyle = 'rgba(' + l + ',' + (l - 8) + ',' + (l - 14) + ',0.45)'; cx.fillRect(Math.random() * 128, Math.random() * 128, 6 + Math.random() * 22, 3 + Math.random() * 8); }
+    speckle(cx, 500, 0.2);
+  });
+  var grassMat = new THREE.MeshLambertMaterial({ map: grassTex }), rockMat = new THREE.MeshLambertMaterial({ map: rockTex, color: 0xd8ccc4 });
+  var stepMat = new THREE.MeshLambertMaterial({ color: 0xe6dccb }), plankMat = new THREE.MeshLambertMaterial({ map: woodTex, color: 0xffd9aa });
+  var leafMat = new THREE.MeshLambertMaterial({ color: 0x3f9b4a }), leaf2Mat = new THREE.MeshLambertMaterial({ color: 0x6cc455 }), trunkMat = new THREE.MeshLambertMaterial({ color: 0x7a5232 });
+  var islSeed = 7; function irnd() { islSeed = (islSeed * 16807) % 2147483647; return islSeed / 2147483647; }
+  function iBox(sx, sy, sz, mat, x, y, z, tile) {
+    var g = new THREE.BoxGeometry(sx, sy, sz); tileBox(g, sx, sy, sz, tile || 3);
+    var m = new THREE.Mesh(g, mat); m.position.set(x, y, z); islandG.add(m); return m;
+  }
+  function slab(x0, x1, z0, z1, top, base) { ISL.walls.push([x0, x1, z0, z1, top || 0.01, base]); }   // (a top of 0 would read as "no height" = a full wall elsewhere in the code)
+  function tree(x, y, z, s) {
+    var t = new THREE.Mesh(new THREE.CylinderGeometry(0.15 * s, 0.22 * s, 1.6 * s, 6), trunkMat); t.position.set(x, y + 0.8 * s, z); islandG.add(t);
+    var c1 = new THREE.Mesh(new THREE.ConeGeometry(1.1 * s, 2.0 * s, 7), leafMat); c1.position.set(x, y + 2.2 * s, z); islandG.add(c1);
+    var c2 = new THREE.Mesh(new THREE.ConeGeometry(0.8 * s, 1.6 * s, 7), leaf2Mat); c2.position.set(x, y + 3.3 * s, z); islandG.add(c2);
+  }
+  function island(x0, x1, z0, z1, top, depth, deco) {
+    var w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    slab(x0, x1, z0, z1, top, top - 1.5);
+    iBox(w, 0.5, d, grassMat, cx, top - 0.25, cz, 4);
+    iBox(w * 0.98, 1.0, d * 0.98, rockMat, cx, top - 1.0, cz, 3);
+    var cone = new THREE.Mesh(new THREE.ConeGeometry(1, depth, 7), rockMat);
+    cone.rotation.x = Math.PI; cone.scale.set(w * 0.6, 1, d * 0.6); cone.position.set(cx, top - 1.5 - depth / 2, cz); cone.rotation.y = irnd(); islandG.add(cone);
+    var n = deco === 0 ? 0 : Math.round(w * d / 70);
+    for (var i = 0; i < n; i++) {                                    // trees and crystals around the rim, never in the middle
+      var px = cx + (irnd() < 0.5 ? -1 : 1) * (w / 2 - 1.2 - irnd() * 1.2), pz = cz + (irnd() * 2 - 1) * (d / 2 - 1.5);
+      if (irnd() < 0.5) { px = cx + (irnd() * 2 - 1) * (w / 2 - 1.5); pz = cz + (irnd() < 0.5 ? -1 : 1) * (d / 2 - 1.2 - irnd() * 1.2); }
+      tree(px, top, pz, 0.8 + irnd() * 0.6);
+    }
+  }
+  function stairsZ(xc, w, zFrom, zTo, yFrom, yTo, n) {              // n steps walking from zFrom to zTo, rising from yFrom to yTo
+    var dir = zTo > zFrom ? 1 : -1, len = Math.abs(zTo - zFrom) / n;
+    for (var i = 0; i < n; i++) {
+      var za = zFrom + dir * i * len, zb = za + dir * len, z0 = Math.min(za, zb), z1 = Math.max(za, zb), top = yFrom + (yTo - yFrom) * (i + 1) / n;
+      slab(xc - w / 2, xc + w / 2, z0, z1, top, top - 1.1);
+      iBox(w, 1.1, z1 - z0, stepMat, xc, top - 0.55, (z0 + z1) / 2, 1.5);
+    }
+  }
+  function stairsX(zc, w, xFrom, xTo, yFrom, yTo, n) {
+    var dir = xTo > xFrom ? 1 : -1, len = Math.abs(xTo - xFrom) / n;
+    for (var i = 0; i < n; i++) {
+      var xa = xFrom + dir * i * len, xb = xa + dir * len, x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), top = yFrom + (yTo - yFrom) * (i + 1) / n;
+      slab(x0, x1, zc - w / 2, zc + w / 2, top, top - 1.1);
+      iBox(x1 - x0, 1.1, w, stepMat, (x0 + x1) / 2, top - 0.55, zc, 1.5);
+    }
+  }
+  function bridgeZ(xc, w, z0, z1, y, curbs) {                          // flat plank bridge with rope rails and low solid curbs (jump over them, or fall off the ends)
+    slab(xc - w / 2, xc + w / 2, z0, z1, y, y - 0.5); iBox(w, 0.5, z1 - z0, plankMat, xc, y - 0.25, (z0 + z1) / 2, 1.6);
+    for (var s = -1; s <= 1; s += 2) {
+      var rx = xc + s * (w / 2 - 0.1);
+      if (curbs) slab(rx - 0.1, rx + 0.1, z0 + 1, z1 - 1, y + 0.8, y - 0.5);
+      iBox(0.08, 0.08, z1 - z0, stepMat, rx, y + 0.8, (z0 + z1) / 2, 1);
+      for (var z = z0; z <= z1 + 0.01; z += 3) iBox(0.14, 0.9, 0.14, plankMat, rx, y + 0.4, z, 1);
+    }
+  }
+  function bridgeX(zc, w, x0, x1, y, curbs) {
+    slab(x0, x1, zc - w / 2, zc + w / 2, y, y - 0.5); iBox(x1 - x0, 0.5, w, plankMat, (x0 + x1) / 2, y - 0.25, zc, 1.6);
+    for (var s = -1; s <= 1; s += 2) {
+      var rz = zc + s * (w / 2 - 0.1);
+      if (curbs) slab(x0 + 1, x1 - 1, rz - 0.1, rz + 0.1, y + 0.8, y - 0.5);
+      iBox(x1 - x0, 0.08, 0.08, stepMat, (x0 + x1) / 2, y + 0.8, rz, 1);
+      for (var x = x0; x <= x1 + 0.01; x += 3) iBox(0.14, 0.9, 0.14, plankMat, x, y + 0.4, rz, 1);
+    }
+  }
+  (function buildIslands() {
+    island(-22, 22, 28, 44, 0, 9);      island(-22, 22, -44, -28, 0, 9);          // A (south) and B (north): ground level
+    island(-25, -15, -12, 12, 3, 7);    island(15, 25, -12, 12, 3, 7);            // D (west) and E (east): 3 m
+    island(-9, 9, -9, 9, 6, 8, 0);                                                 // C (centre): 6 m
+    island(-25, -13, -38, -26, 9, 7);   island(13, 25, -38, -26, 9, 7);           // F, H: the northern 9 m islands
+    island(-25, -13, 26, 38, 9, 7);     island(13, 25, 26, 38, 9, 7);             // I, G: the southern 9 m islands
+    // the summit: a stone dais in the middle of C, reached by two flights of stairs
+    slab(-4, 4, -4, 4, 11, 6); iBox(8, 4.6, 8, stepMat, 0, 8.3, 0, 2); iBox(8.2, 0.4, 8.2, grassMat, 0, 10.8, 0, 4);   // stone 6..10.6, grass cap 10.6..11 (they used to overlap and flicker)
+    stairsX(5, 2, -6.5, 1.5, 6, 11, 11);                                          // north flight up to the summit
+    stairsX(-5, 2, 6.5, -1.5, 6, 11, 11);                                         // south flight
+    bridgeZ(-17.5, 3, 20, 28, 0, true);  stairsZ(-17.5, 3, 20, 12, 0, 3, 7);       // A -> D
+    bridgeZ(17.5, 3, -28, -20, 0, true); stairsZ(17.5, 3, -20, -12, 0, 3, 7);      // B -> E
+    stairsX(0, 3, -15, -9, 3, 6, 7);  stairsX(0, 3, 15, 9, 3, 6, 7);                // D -> C, E -> C
+    stairsZ(-23, 3, -12, -26, 3, 9, 14); stairsZ(23, 3, -12, -26, 3, 9, 14);       // D -> F, E -> H
+    stairsZ(-23, 3, 12, 26, 3, 9, 14);   stairsZ(23, 3, 12, 26, 3, 9, 14);         // D -> I, E -> G
+    bridgeX(-32, 3, -13, 13, 9, true);   bridgeX(32, 3, -13, 13, 9, true);         // long bridges F-H and I-G at 9 m
+    // a few floating rocks and crystal clusters for the mood (decoration only)
+    for (var i = 0; i < 16; i++) {
+      var a = irnd() * 6.283, r = 38 + irnd() * 38, rx = Math.cos(a) * r * 0.9, rz = Math.sin(a) * r * 1.5, ry = -14 + irnd() * 32, rs = 1.5 + irnd() * 3.5;
+      if (Math.abs(rx) < 30 && Math.abs(rz) < 50) continue;
+      var rk = new THREE.Mesh(new THREE.ConeGeometry(rs, rs * 2.2, 6), rockMat); rk.rotation.x = Math.PI; rk.position.set(rx, ry, rz); islandG.add(rk);
+      var cap = new THREE.Mesh(new THREE.CylinderGeometry(rs, rs, 0.4, 6), grassMat); cap.position.set(rx, ry + 0.2 + rs * 0, rz); islandG.add(cap);
+    }
+    var sun = new THREE.Mesh(new THREE.SphereGeometry(9, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfff1b8, fog: false })); sun.position.set(-60, 80, -150); islandG.add(sun);
+    // spawns, pickup spots and bot patrols (x, z[, top])
+    ISL.spots = [[-10, 36, 0], [10, 36, 0], [0, 32, 0], [0, 41, 0], [-10, -36, 0], [10, -36, 0], [0, -32, 0], [0, -41, 0],
+                 [-20, -6, 3], [-20, 6, 3], [20, -6, 3], [20, 6, 3], [-8, -7, 6], [8, 7, 6], [0, -7.5, 6], [0, 7.5, 6], [0, 0, 11], [2, 2, 11],
+                 [-19, -32, 9], [19, -32, 9], [-19, 32, 9], [19, 32, 9], [0, -32, 9], [0, 32, 9]];
+    function pp(l) { return l.concat(l.slice(1, -1).reverse()); }       // out and back
+    ISL.paths = [
+      pp([[-10, 38], [-17.5, 36], [-17.5, 22], [-17.5, 13], [-20, 2], [-11, 0], [-8, 0], [-8, 7.5], [8, 7.5], [8, 0], [11, 0], [20, 0], [17.5, -8], [17.5, -13], [17.5, -22], [17.5, -36], [10, -38]]),   // penguin: the spine
+      [[-20, 0], [-23, -10], [-23, -27], [-19, -32], [-13, -32], [13, -32], [19, -32], [23, -27], [23, -10], [20, -2], [23, 6], [23, 27], [19, 32], [13, 32], [-13, 32], [-19, 32], [-23, 27], [-23, 6]],       // gnome: the whole ring, round and round
+      pp([[10, 38], [-17.5, 36], [-17.5, 22], [-17.5, 13], [-20, 6], [-23, 13], [-23, 27], [-17, 32]]),                                                                                                      // jack: south-west
+      pp([[-8, 5], [1, 5], [1, 2], [0, 0], [-1, -2], [-1, -5], [8, -5], [8, -7.5]])                                                                                                                          // t-rex: the summit
+    ];
+    ISL.paths.forEach(function (p, i) {
+      var h = 0; if (i === 1) h = 3; if (i === 3) h = 6;
+      ISL.spawns.push([p[0][0], p[0][1], 1, h]);
+    });
+  })();
+  function groundAt(x, z, yRef, step) {                // highest slab top at (x, z) that is no more than `step` above yRef (or -1e9 if there's nothing)
+    var best = -1e9;
+    for (var i = 0; i < WALLS.length; i++) {
+      var w = WALLS[i], top = w[4] || WALL_H;
+      if (x >= w[0] - 0.05 && x <= w[1] + 0.05 && z >= w[2] - 0.05 && z <= w[3] + 0.05 && top <= yRef + step && top > best) best = top;
+    }
+    return best;
+  }
+  var cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false });
+  var clouds = [];
+  (function () {
+    for (var i = 0; i < 26; i++) {
+      var g = new THREE.Group(), n = 3 + (irnd() * 3 | 0);
+      for (var k = 0; k < n; k++) { var s = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), cloudMat); s.scale.set(4 + irnd() * 5, 1.6 + irnd(), 3 + irnd() * 3); s.position.set(k * 4 - n * 2, irnd(), irnd() * 3); g.add(s); }
+      var a = irnd() * 6.283, r = 30 + irnd() * 70;
+      g.position.set(Math.cos(a) * r, -30 + irnd() * 18 + (i % 4 === 0 ? 40 : 0), Math.sin(a) * r * 1.5);
+      islandG.add(g); clouds.push(g);
+    }
+  })();
+  function updateIslandFx(dt) { for (var i = 0; i < clouds.length; i++) { var c = clouds[i]; c.position.x += (0.4 + (i % 5) * 0.12) * dt; if (c.position.x > 110) c.position.x = -110; } }
   function resize() {
     var w = window.innerWidth, h = window.innerHeight;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -485,25 +633,152 @@
   function scoreOf(pk, bk, dt, bs) { return Math.max(0, pk * 100 + bs * 40 + bk * 25 - dt * 20); }
   var pKills = 0, bKills = 0, deaths = 0, streak = 0, bestStreak = 0;
   // ---- Game mode: free play, or first to reach a score / kill streak / number of player KOs. Whoever runs the bots (the host) picks it for everyone. ----
-  var gm = { mode: 0, t: [0, 500, 5, 10] }, matchOver = false, endMatchHook = null;
+  var gm = { mode: 0, t: [0, 500, 5, 10, 200] }, matchOver = false, endMatchHook = null, mapSel = 0;
+  function desiredMap() {                          // like the game mode, the host (whoever runs the bots) picks the map for everybody
+    if (rules().mode === 4) return 1;               // control points only exist on the sky islands
+    if (!room || botHost()) return mapSel;
+    var l = room.peers(), h = hostId();
+    for (var i = 0; i < l.length; i++) if (l[i].peer === h && l[i].presence && typeof l[i].presence.mp === 'number') return (l[i].presence.mp | 0) === 1 ? 1 : 0;
+    return curMap;
+  }
+
+  // ---- Control points (sky islands only): everyone is a T-Rex with fire missiles and a jetpack. Two teams. Stand in a point, uncontested, for
+  // 5 s to take it; every point you hold scores 1 per second for your team. The host runs the maths and shares it (so a new host carries on).
+  var TEAM_NAMES = ['Blue', 'Orange'], TEAM_HEX = [0x3d8bff, 0xff8a2b], CP_CAP = 5, CP_R = 4.2;
+  var CPS = [{ x: -19, z: -32, y: 9, name: 'NW isle' }, { x: 0, z: 0, y: 11, name: 'Summit' }, { x: 19, z: 32, y: 9, name: 'SE isle' }];   // two opposite 9 m corner islands + the summit
+  var cpActive = false, myTeam = 0, cpS = [{ o: -1, ct: -1, pr: 0 }, { o: -1, ct: -1, pr: 0 }, { o: -1, ct: -1, pr: 0 }], tsc = [0, 0], peerTeams = {}, cpPrevOwner = [-1, -1, -1];
+  function friendly(owner) { return cpActive && owner !== 'me' && peerTeams[owner] === myTeam; }
+  function setBotsTrex(on) {                        // control points: every bot is a T-Rex (and goes back to itself afterwards)
+    for (var i = 0; i < bots.length; i++) {
+      var b = bots[i];
+      if (!b.cfg) b.cfg = { max: b.max, speed: b.speed, walkRate: b.walkRate, rad: b.rad, h: b.h, R: b.R, barScale: b.barScale, barY: b.barY, tint: b.tint, build: b.cfgBuild, name: b.name };
+      var c = on ? { max: 180, speed: 4.5, walkRate: 8, rad: 0.65, h: 1.8, R: 0.42, barScale: 0.95, tint: 0x3f8f3a, build: buildTrex, name: 'T-Rex' } : b.cfg;
+      b.max = c.max; b.hp = c.max; b.speed = c.speed; b.walkRate = c.walkRate; b.rad = c.rad; b.h = c.h; b.R = c.R; b.barScale = c.barScale; b.barY = c.h + 0.45; b.tint = c.tint; b.name = c.name;
+      while (b.model.children.length) b.model.remove(b.model.children[0]);
+      b.tintMat = lam(c.tint, 0.15); b.anim = c.build(b); b.bar.scale.setScalar(c.barScale);
+    }
+    showBot();
+  }
+  function cpReset() { for (var i = 0; i < 3; i++) { cpS[i].o = -1; cpS[i].ct = -1; cpS[i].pr = 0; cpPrevOwner[i] = -1; } tsc[0] = 0; tsc[1] = 0; }
+  function chooseTeam() {                          // join the smaller team (ties: by id)
+    var n = [0, 0];
+    if (room) { var l = room.peers(); for (var i = 0; i < l.length; i++) { var p = l[i]; if (p.isMe || !p.presence) continue; var t = p.presence.tm; if (t === 0 || t === 1) n[t]++; } }
+    if (n[0] !== n[1]) return n[0] < n[1] ? 0 : 1;
+    var id = String(myPeerId() || ''), h = 0; for (var k = 0; k < id.length; k++) h += id.charCodeAt(k);
+    return h % 2;
+  }
+  function applyTeamLoadout() { setClass(3); hp = HP_MAX; colorIdx = 0; weapon = 1; ability = 3; jetFuel = JET_MAX; abilityCd = 0; showWeapon(); showAbility(); showHp(); }
+  function cpHostTick(dt) {
+    var hum = [], i, j;
+    if (hp > 0) hum.push([myTeam, pos.x, pos.y - EYE, pos.z]);
+    if (room) { var l = room.peers(); for (i = 0; i < l.length; i++) { var p = l[i]; if (p.isMe || !p.presence) continue; var q = p.presence; if (typeof q.x === 'number' && (q.tm === 0 || q.tm === 1) && num(q.h, 0) > 0) hum.push([q.tm, num(q.x, 0), num(q.y, 0), num(q.z, 0)]); } }
+    for (i = 0; i < 3; i++) {
+      var c = CPS[i], s = cpS[i], n = [0, 0];
+      for (j = 0; j < hum.length; j++) { var h = hum[j]; if (Math.hypot(h[1] - c.x, h[3] - c.z) < CP_R && Math.abs(h[2] - c.y) < 3.2) n[h[0]]++; }
+      var who = (n[0] > 0 && n[1] === 0) ? 0 : (n[1] > 0 && n[0] === 0) ? 1 : -1;
+      if (who >= 0 && who !== s.o) {
+        if (s.ct !== who) { s.ct = who; s.pr = 0; }
+        s.pr += dt; if (s.pr >= CP_CAP) { s.o = who; s.pr = 0; s.ct = -1; }
+      } else if (who >= 0) { s.pr = 0; s.ct = -1; }                     // standing in your own point: nothing to do
+      else if (n[0] + n[1] === 0) s.pr = Math.max(0, s.pr - dt * 0.5);   // nobody there: progress drains away (contested: it just holds)
+      if (s.o >= 0) tsc[s.o] += dt;
+    }
+    var tgt = rules().target || 200;
+    for (i = 0; i < 2; i++) if (tsc[i] >= tgt && !matchOver && endMatchHook) {
+      endMatchHook(myTeam === i, TEAM_NAMES[i], true);
+      if (room) room.emit('end', { t: i }).catch(function () {});
+      break;
+    }
+  }
+  function cpMirror() {                            // not the host: copy the host's numbers
+    var h = hostId(); if (!room || h === null) return;
+    var l = room.peers();
+    for (var i = 0; i < l.length; i++) {
+      if (l[i].peer !== h || !l[i].presence) continue;
+      var q = l[i].presence;
+      if (Array.isArray(q.cp) && q.cp.length === 3) for (var k = 0; k < 3; k++) { var a = q.cp[k]; if (Array.isArray(a)) { cpS[k].o = num(a[0], -1) | 0; cpS[k].ct = num(a[1], -1) | 0; cpS[k].pr = num(a[2], 0) / 10; } }
+      if (Array.isArray(q.ts)) { tsc[0] = num(q.ts[0], 0); tsc[1] = num(q.ts[1], 0); }
+    }
+  }
+  var cpGroup = new THREE.Group(); cpGroup.visible = false; islandG.add(cpGroup);
+  var cpMesh = CPS.map(function (c) {
+    var g = new THREE.Group(); g.position.set(c.x, c.y + 0.06, c.z); cpGroup.add(g);
+    function mat(o) { return new THREE.MeshBasicMaterial({ color: 0xcccccc, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide }); }
+    var ring = new THREE.Mesh(new THREE.RingGeometry(CP_R - 0.35, CP_R, 48), mat(0.9)); ring.rotation.x = -Math.PI / 2; g.add(ring);
+    var disc = new THREE.Mesh(new THREE.CircleGeometry(CP_R - 0.35, 48), mat(0.22)); disc.rotation.x = -Math.PI / 2; g.add(disc);
+    var prog = new THREE.Mesh(new THREE.CircleGeometry(CP_R - 0.35, 48), mat(0.5)); prog.rotation.x = -Math.PI / 2; prog.position.y = 0.02; prog.scale.setScalar(0.001); g.add(prog);
+    var beam = new THREE.Mesh(new THREE.CylinderGeometry(CP_R - 0.2, CP_R - 0.2, 9, 32, 1, true), mat(0.12)); beam.position.y = 4.5; g.add(beam);
+    return { ring: ring, disc: disc, prog: prog, beam: beam };
+  });
+  var cpHud = document.getElementById('cpHud'), cpEls = [].slice.call(cpHud.querySelectorAll('.cpi')), cpScoreEl = cpHud.querySelector('.cps');
+  function cpVisuals(t) {
+    for (var i = 0; i < 3; i++) {
+      var s = cpS[i], m = cpMesh[i], col = s.o >= 0 ? TEAM_HEX[s.o] : 0xcccccc;
+      m.ring.material.color.setHex(col); m.disc.material.color.setHex(col); m.beam.material.color.setHex(col);
+      m.prog.material.color.setHex(s.ct >= 0 ? TEAM_HEX[s.ct] : col); m.prog.scale.setScalar(Math.max(0.001, s.pr / CP_CAP));
+      m.beam.material.opacity = 0.1 + 0.04 * Math.sin(t * 3 + i);
+      if (s.o !== cpPrevOwner[i]) { if (s.o >= 0) sfx('loot'); cpPrevOwner[i] = s.o; }
+      var el = cpEls[i], hex = s.o >= 0 ? TEAM_HEX[s.o] : 0x888888;
+      el.style.borderColor = '#' + ('000000' + hex.toString(16)).slice(-6);
+      el.firstChild.textContent = CPS[i].name + (s.ct >= 0 && s.pr > 0.05 ? ' ' + TEAM_NAMES[s.ct] + ' ' + Math.round(s.pr / CP_CAP * 100) + '%' : s.o >= 0 ? ' ' + TEAM_NAMES[s.o] : ' neutral');
+    }
+    cpScoreEl.textContent = 'You: ' + TEAM_NAMES[myTeam].toUpperCase() + '  ·  Blue ' + Math.floor(tsc[0]) + '  ·  Orange ' + Math.floor(tsc[1]) + '  /  ' + (rules().target || 200);
+    cpScoreEl.style.color = '#' + ('000000' + TEAM_HEX[myTeam].toString(16)).slice(-6);
+  }
+  function updateCp(dt, t) {
+    var want = rules().mode === 4 && curMap === 1;
+    if (want !== cpActive) {
+      cpActive = want; cpHud.style.display = want ? 'block' : 'none'; cpGroup.visible = want;
+      if (want) { myTeam = chooseTeam(); cpReset(); setBotsTrex(true); applyTeamLoadout(); var cr = randomCorner(); pos.set(cr[0], EYE + (cr[2] || 0), cr[1]); velY = 0; onGround = false; }
+      else { setBotsTrex(false); setClass(1); hp = HP_MAX; colorIdx = 1; weapon = 0; ability = 1; abilityCd = 0; showWeapon(); showAbility(); showHp(); peerTeams = {}; }
+    }
+    if (!cpActive) return;
+    peerTeams = {}; if (room) { var l = room.peers(); for (var i = 0; i < l.length; i++) { var p = l[i]; if (!p.isMe && p.presence && (p.presence.tm === 0 || p.presence.tm === 1)) peerTeams[p.peer] = p.presence.tm; } }
+    if (botHostNow) { if (!matchOver) cpHostTick(dt); } else cpMirror();
+    cpVisuals(t);
+  }
+  function applyMap(m) {
+    curMap = m; FLOOR = (m === 0); BX = m ? 26 : 19.6; BZ = m ? 45.5 : 39.6;
+    castleG.visible = (m === 0); islandG.visible = (m === 1);
+    WALLS.length = 0; Array.prototype.push.apply(WALLS, m ? ISL.walls : CASTLE_WALLS);
+    if (m) {                                       // bright fantasy sky
+      scene.background = new THREE.Color(0x8ec5ff); scene.fog = new THREE.Fog(0xbcdcff, 45, 180);
+      ambient.color.setHex(0xe4eeff); ambient.intensity = 0.85; fill.color.setHex(0xfff0cc); fill.intensity = 0.9; fill.position.set(-0.4, 1, -0.7);
+    } else {
+      scene.background = new THREE.Color(0x05060a); scene.fog = new THREE.Fog(0x05060a, 10, 80);
+      ambient.color.setHex(0x8890b8); ambient.intensity = 0.25; fill.color.setHex(0x8fa0ff); fill.intensity = 0.12; fill.position.set(0.4, 1, 0.6);
+    }
+    for (var i = 0; i < bots.length; i++) {        // bots: this map's patrol and spawn (the host puts them there; others follow its snapshots)
+      var b = bots[i]; b.path = m ? ISL.paths[i] : b.pathC; b.spawn = m ? ISL.spawns[i] : b.spawnC;
+      b.alive = true; b.hp = b.max; b.x = b.spawn[0]; b.z = b.spawn[1]; b.wp = b.spawn[2]; b.y = b.spawn[3] || 0; b.freeze = 0; b.poison = 0; b.stacks = 0; b.nul = 0; b.airborne = false; b.route = null; b.lastHit = null;
+      b.G.visible = true; b.bar.visible = true; b.snap = null;
+    }
+    for (i = shots.length - 1; i >= 0; i--) { scene.remove(shots[i].mesh); shots[i].mesh.material.dispose(); } shots.length = 0;
+    for (i = rings.length - 1; i >= 0; i--) { scene.remove(rings[i].g); rings[i].mat.dispose(); } rings.length = 0;
+    var id; for (id in healBoxes) scene.remove(healBoxes[id]); healBoxes = {};
+    for (id in lootBoxes) scene.remove(lootBoxes[id]); lootBoxes = {};
+    var cr = randomCorner(); pos.set(cr[0], EYE + (cr[2] || 0), cr[1]); velY = 0; mvx = 0; mvz = 0; onGround = false; kbActive = false; dashT = 0;
+    showBot();
+  }
   function myRules() { return { mode: gm.mode, target: gm.t[gm.mode] | 0 }; }
   function rules() {
     if (!room || botHost()) return myRules();
     var l = room.peers(), h = hostId();
     for (var i = 0; i < l.length; i++) {
       if (l[i].peer === h && l[i].presence && typeof l[i].presence.gm === 'number') {
-        var m = l[i].presence.gm | 0; return { mode: m >= 0 && m <= 3 ? m : 0, target: Math.max(1, Math.min(9999, num(l[i].presence.gt, 1) | 0)) };
+        var m = l[i].presence.gm | 0; return { mode: m >= 0 && m <= 4 ? m : 0, target: Math.max(1, Math.min(9999, num(l[i].presence.gt, 1) | 0)) };
       }
     }
     return myRules();
   }
   function goalText() {
     var r = rules(); if (!r.mode) return '';
+    if (r.mode === 4) return '';
     return ' · ' + ['', 'Score ' + myScore() + ' / ' + r.target, 'Streak ' + streak + ' / ' + r.target, 'Player KOs ' + pKills + ' / ' + r.target][r.mode];
   }
   function checkWin() {
     if (matchOver || !endMatchHook) return;
-    var r = rules(); if (!r.mode) return;
+    var r = rules(); if (!r.mode || r.mode === 4) return;
     var v = r.mode === 1 ? myScore() : r.mode === 2 ? streak : pKills;
     if (v >= r.target) endMatchHook(true, null);
   }     // scoreboard stats (streak counts players only)
@@ -811,7 +1086,7 @@
           au.barFill.scale.x = Math.max(0.001, f); au.barFill.position.x = -0.6 * (1 - f);
           au.barFillMat.color.setHex(f > 0.5 ? 0x4dff88 : f > 0.25 ? 0xffe066 : 0xff4d4d);
         }
-        var tint = (s.f === 1) ? 0x6ab0ff : (s.vl === 1) ? 0xb04dff : (num(s.ps, 0) > 0) ? 0x6aff8a : au.baseTint;   // blue = frozen, purple = nullified (void), green = poisoned
+        var tint = (s.f === 1) ? 0x6ab0ff : (s.vl === 1) ? 0xb04dff : (num(s.ps, 0) > 0) ? 0x6aff8a : (cpActive && (s.tm === 0 || s.tm === 1)) ? TEAM_HEX[s.tm] : au.baseTint;   // blue = frozen, purple = nullified (void), green = poisoned
         if (s.j === 1) for (var jr = 0; jr < 2; jr++) addPart(fxSph, jr ? 0xffb020 : 0xff6a3d, av.position.x + rnd(-0.15, 0.15), av.position.y + 0.35, av.position.z + rnd(-0.15, 0.15), rnd(-0.6, 0.6), rnd(-4, -2), rnd(-0.6, 0.6), 6, 0.35, rnd(0.07, 0.12), {});
         if (tint !== au.curTint) { au.curTint = tint; au.tintMat.color.setHex(tint); au.tintMat.emissive.setHex(tint); }
       }
@@ -827,7 +1102,7 @@
     lastSend = now;
     room.presence({ x: +pos.x.toFixed(2), y: +(pos.y - EYE).toFixed(2), z: +pos.z.toFixed(2), yaw: +yaw.toFixed(3), t: pc,
                     h: Math.max(0, Math.round(hp)), m: HP_MAX, f: freezeT > 0 ? 1 : 0, ps: poisonT > 0 ? poisonStacks : 0, vl: nullT > 0 ? 1 : 0,
-                    a: +myAge().toFixed(1), n: Date.now(), u: myU, k: kills, j: jetOn ? 1 : 0, pk: pKills, bk: bKills, dt: deaths, bs: bestStreak, gm: gm.mode, gt: gm.t[gm.mode] })
+                    a: +myAge().toFixed(1), n: Date.now(), u: myU, k: kills, j: jetOn ? 1 : 0, pk: pKills, bk: bKills, dt: deaths, bs: bestStreak, gm: gm.mode, gt: gm.t[gm.mode], mp: mapSel, tm: cpActive ? myTeam : -1, cp: cpActive && botHostNow ? cpS.map(function (c) { return [c.o, c.ct, Math.round(c.pr * 10)]; }) : null, ts: cpActive && botHostNow ? [+tsc[0].toFixed(1), +tsc[1].toFixed(1)] : null })
       .catch(function () {});
   }
 
@@ -947,7 +1222,7 @@
       s.mesh.position.addScaledVector(s.v, dt);
       if (s.rocket) s.mesh.lookAt(s.mesh.position.clone().add(s.v));
       if (s.orb) s.mesh.scale.setScalar(1 + Math.sin(performance.now() * 0.012) * 0.08);   // throbs as it drifts
-      if (s.mesh.position.y <= 0.25) { scene.remove(s.mesh); s.mesh.material.dispose(); shots.splice(i, 1); }
+      if (s.mesh.position.y <= (FLOOR ? 0.25 : -45)) { scene.remove(s.mesh); s.mesh.material.dispose(); shots.splice(i, 1); }
     }
   }
   var fireCooldown = 0, weapon = 0;   // starts on Lob
@@ -1049,7 +1324,7 @@
   // ---- Projectile collisions: ground, blocks, other players, and you (never the shooter) ----
   function hitAt(x, y, z, owner, gr) {
     gr = gr || 0;
-    if (y <= 0.25 + gr) return 'ground';
+    if (FLOOR && y <= 0.25 + gr) return 'ground';
     if (owner === 'me') {
       for (var bi = 0; bi < bots.length; bi++) {
         var bt = bots[bi];
@@ -1058,12 +1333,12 @@
     }
     for (var i = 0; i < WALLS.length; i++) {
       var c = WALLS[i];
-      if (x >= c[0] - 0.25 - gr && x <= c[1] + 0.25 + gr && z >= c[2] - 0.25 - gr && z <= c[3] + 0.25 + gr && y <= (c[4] || WALL_H)) return 'block';
+      if (x >= c[0] - 0.25 - gr && x <= c[1] + 0.25 + gr && z >= c[2] - 0.25 - gr && z <= c[3] + 0.25 + gr && y <= (c[4] || WALL_H) && (c[5] === undefined || y >= c[5] - 0.25)) return 'block';
     }
-    if (owner !== 'me' && Math.abs(x - pos.x) < CLASSES[pc].rad + gr && Math.abs(z - pos.z) < CLASSES[pc].rad + gr &&
+    if (owner !== 'me' && !friendly(owner) && Math.abs(x - pos.x) < CLASSES[pc].rad + gr && Math.abs(z - pos.z) < CLASSES[pc].rad + gr &&
         y > pos.y - EYE - 0.25 - gr && y < pos.y - EYE + CLASSES[pc].h + gr) return 'me';
     for (var id in avatars) {
-      if (id === owner) continue;
+      if (id === owner || (cpActive && peerTeams[id] === myTeam)) continue;
       var a = avatars[id].position, au2 = avatars[id].userData;
       if (Math.abs(x - a.x) < au2.rad + gr && Math.abs(z - a.z) < au2.rad + gr && y > a.y - 0.25 - gr && y < a.y + au2.h + gr) return 'player';
     }
@@ -1110,7 +1385,7 @@
       if (k >= 1) { scene.remove(p.mesh); p.mat.dispose(); fxParts.splice(i, 1); continue; }
       if (!p.flat) {
         p.v.y -= p.g * dt; p.mesh.position.addScaledVector(p.v, dt);
-        if (p.mesh.position.y < 0.05) { p.mesh.position.y = 0.05; p.v.set(0, 0, 0); }
+        if (FLOOR && p.mesh.position.y < 0.05) { p.mesh.position.y = 0.05; p.v.set(0, 0, 0); }
         if (p.spin) { p.mesh.rotation.x += p.spin * dt; p.mesh.rotation.z += p.spin * 0.7 * dt; }
       }
       p.mesh.scale.setScalar(p.s0 * (1 + p.grow * k));
@@ -1194,7 +1469,9 @@
   }
   function onEndMsg(msg) {                       // someone reached the goal: everybody else loses
     if (!msg || msg.sameTab || matchOver || !endMatchHook) return;
-    endMatchHook(false, 'Player ' + String(msg.peer).slice(-4));
+    var d = msg.data;
+    if (d && typeof d.t === 'number') endMatchHook(myTeam === (d.t | 0), TEAM_NAMES[d.t | 0] || '?', true);   // a team won
+    else endMatchHook(false, 'Player ' + String(msg.peer).slice(-4));
   }
   function onFxMsg(msg) {
     var d = msg && msg.data; if (!d || msg.sameTab || !Array.isArray(d.p) || !Array.isArray(d.d)) return;
@@ -1202,6 +1479,7 @@
     abilityFx(k, num(d.p[0], 0), num(d.p[1], 0), num(d.p[2], 0), num(d.d[0], 0), num(d.d[1], 0), num(d.d[2], 0));
   }
   function elemFx(ci, x, y, z, sz, low, color) {
+    if (!FLOOR) low = false;                                  // no floor puddles on the islands
     var i, a, sp, n;
     if (ci === 2) {                                          // POISON: green burst, flying droplets, puddle on the floor
       burst(x, y, z, 0x4dff88, 1.1 * sz);
@@ -1454,12 +1732,12 @@
     return out;
   }
   function makeBot(c) {
-    var b = { name: c.name, max: c.max, hp: c.max, x: c.spawn[0], y: 0, z: c.spawn[1], wp: c.spawn[2], path: c.path, speed: c.speed, walkRate: c.walkRate,
+    var b = { name: c.name, max: c.max, hp: c.max, x: c.spawn[0], y: 0, z: c.spawn[1], wp: c.spawn[2], path: c.path, pathC: c.path, spawnC: c.spawn, speed: c.speed, walkRate: c.walkRate,
               rad: c.rad, h: c.h, R: c.R, barY: c.h + 0.45, barScale: c.barScale, tint: c.tint, spawn: c.spawn, alive: true, respawn: 0,
               freeze: 0, poison: 0, stacks: 0, nul: 0, tick: 0, airborne: false, vy: 0, kx: 0, kz: 0, stuck: 0, route: null, repath: 0, walking: false, walk: 0, amp: 0, last: '' };
     b.G = new THREE.Group(); b.model = new THREE.Group(); b.G.add(b.model);   // model rocks/bobs; G handles position + facing
     b.tintMat = lam(c.tint, 0.15);
-    b.anim = c.build(b);
+    b.anim = c.build(b); b.cfgBuild = c.build;
     b.bar = new THREE.Group();
     b.barFill = new THREE.Mesh(barFillGeo, new THREE.MeshBasicMaterial({ color: 0x4dff88 }));
     b.barFill.position.z = 0.01;
@@ -1547,7 +1825,8 @@
     var R = b.R;
     for (var i = 0; i < WALLS.length; i++) {
       var w = WALLS[i];
-      if (b.y >= (w[4] || WALL_H) - 0.05) continue;
+      if (b.y >= (w[4] || WALL_H) - (FLOOR ? 0.05 : 0.6)) continue;
+      if (w[5] !== undefined && b.y + b.h <= w[5] + 0.05) continue;
       var cx = Math.max(w[0], Math.min(b.x, w[1])), cz = Math.max(w[2], Math.min(b.z, w[3]));
       var dx = b.x - cx, dz = b.z - cz, d2 = dx * dx + dz * dz;
       if (d2 >= R * R) continue;
@@ -1557,7 +1836,7 @@
         if (m === l) b.x = w[0] - R; else if (m === r) b.x = w[1] + R; else if (m === t) b.z = w[2] - R; else b.z = w[3] + R;
       }
     }
-    b.x = Math.max(-19.5, Math.min(19.5, b.x)); b.z = Math.max(-39.5, Math.min(39.5, b.z));
+    b.x = Math.max(-BX + 0.1, Math.min(BX - 0.1, b.x)); b.z = Math.max(-BZ + 0.1, Math.min(BZ - 0.1, b.z));
   }
   function ringHitBot(o) {          // is any bot on the expanding arc right now? (each bot is hit once per wave)
     var hs = o.hits || (o.hits = []);
@@ -1579,7 +1858,7 @@
     if (!b.alive) {
       b.respawn -= dt;
       if (b.respawn <= 0) {
-        b.alive = true; b.hp = b.max; b.x = b.spawn[0]; b.z = b.spawn[1]; b.wp = b.spawn[2]; b.y = 0; b.freeze = 0; b.poison = 0; b.stacks = 0; b.nul = 0; b.airborne = false; b.route = null;
+        b.alive = true; b.hp = b.max; b.x = b.spawn[0]; b.z = b.spawn[1]; b.wp = b.spawn[2]; b.y = b.spawn[3] || 0; b.lastHit = null; b.freeze = 0; b.poison = 0; b.stacks = 0; b.nul = 0; b.airborne = false; b.route = null;
         b.G.visible = true; b.bar.visible = true; showBot();
       }
       return;
@@ -1590,14 +1869,19 @@
     }
     if (b.freeze > 0) b.freeze -= dt;
     var frozen = b.freeze > 0;
-    if (b.airborne) {                            // knocked back: a ballistic hop, no steering until it lands
+    if (b.airborne) {                            // knocked back (or walked off an edge): a ballistic hop, no steering until it lands
       b.vy -= 20 * dt; b.y += b.vy * dt; b.x += b.kx * dt; b.z += b.kz * dt;
-      if (b.y <= 0) { b.y = 0; b.vy = 0; b.airborne = false; b.route = null; }
       collideBot(b);
+      var fl = FLOOR ? 0 : groundAt(b.x, b.z, b.y + 0.1, 0.6);
+      if (b.y <= fl && (FLOOR || b.vy <= 0)) { b.y = fl; b.vy = 0; b.kx = 0; b.kz = 0; b.airborne = false; b.route = null; }
+      if (!FLOOR && b.y < -30) {                 // fell into the void: out (whoever knocked it off gets the kill)
+        b.alive = false; b.respawn = 3; b.G.visible = false; b.bar.visible = false; sfx('ko', b.x, b.z); awardKill(b.lastHit); showBot(); return;
+      }
     }
     var wpt = b.path[b.wp];
     b.walking = false;
     if (b.airborne || frozen) { /* held in the air, or frozen in place */ }
+    else if (!FLOOR) botWalkIsland(b, dt, wpt);
     else {
       if (Math.hypot(wpt[0] - b.x, wpt[1] - b.z) < 0.4) { b.wp = (b.wp + 1) % b.path.length; b.route = null; wpt = b.path[b.wp]; }
       if (!b.route || !b.route.length) b.route = navRoute(b.x, b.z, wpt[0], wpt[1]);
@@ -1616,6 +1900,18 @@
       }
     }
     renderBot(b, dt);
+  }
+  function botWalkIsland(b, dt, wpt) {           // islands: walk the hand-made patrol straight, following the ground height (stairs and bridges)
+    if (Math.hypot(wpt[0] - b.x, wpt[1] - b.z) < 0.5) { b.wp = (b.wp + 1) % b.path.length; wpt = b.path[b.wp]; }
+    var dx = wpt[0] - b.x, dz = wpt[1] - b.z, d = Math.sqrt(dx * dx + dz * dz) || 1;
+    b.walking = true;
+    var step = Math.min(d, b.speed * (b.nul > 0 ? 0.6 : 1) * dt);
+    b.x += dx / d * step; b.z += dz / d * step; b.G.rotation.y = Math.atan2(-dx, -dz);
+    collideBot(b);
+    var g = groundAt(b.x, b.z, b.y, 0.7);
+    if (g < -1e8) { b.airborne = true; b.vy = 0; b.kx = 0; b.kz = 0; }
+    else if (b.y < g) b.y = Math.min(g, b.y + 9 * dt);
+    else b.y = Math.max(g, b.y - 14 * dt);
   }
   function renderBot(b, dt) {                    // position, walk animation, health bar and tint (host and followers alike)
     b.G.position.set(b.x, b.y, b.z);
@@ -1802,17 +2098,20 @@
     // ---- game mode picker, result screen, replay ----
     var gmMode = document.getElementById('gmMode'), gmTarget = document.getElementById('gmTarget'), gmNote = document.getElementById('gmNote');
     var resEl = document.getElementById('result'), resRows = document.getElementById('resRows');
-    var GM_DEFAULT = [0, 500, 5, 10];
+    var GM_DEFAULT = [0, 500, 5, 10, 200], mapSelect = document.getElementById('mapSelect');
+    mapSelect.addEventListener('change', function () { mapSel = mapSelect.value | 0; if (mapSel === 0 && gm.mode === 4) gm.mode = 0; syncGmControls(); });
+    mapSelect.addEventListener('keydown', function (e) { e.stopPropagation(); });
     function syncGmControls() {                    // show the real rules; only the host can change them while others are connected
       var r = rules(), mine = !room || botHost();
-      gmMode.disabled = !mine; gmTarget.disabled = !mine || r.mode === 0;
+      gmMode.disabled = !mine; gmTarget.disabled = !mine || r.mode === 0; mapSelect.disabled = !mine;
+      if (document.activeElement !== mapSelect) mapSelect.value = String(desiredMap());
       if (document.activeElement !== gmMode) gmMode.value = String(r.mode);
       if (document.activeElement !== gmTarget) gmTarget.value = r.mode ? String(r.target) : '';
-      gmNote.textContent = !mine ? 'The host (whoever has been here longest) picks the game mode.' :
-        r.mode === 0 ? 'No goal: just play.' : 'First to reach ' + r.target + (r.mode === 1 ? ' points' : r.mode === 2 ? ' in a row (player KOs without going down)' : ' player KOs') + ' wins.';
+      gmNote.textContent = !mine ? 'The host (whoever has been here longest) picks the map and game mode.' :
+        r.mode === 4 ? 'Sky islands. Everyone is a T-Rex with fire missiles and a jetpack. Bots are T-Rexes here and do not affect capture. Hold each point for 5 s uncontested; the first team to ' + r.target + ' points wins.' : r.mode === 0 ? 'No goal: just play.' : 'First to reach ' + r.target + (r.mode === 1 ? ' points' : r.mode === 2 ? ' in a row (player KOs without going down)' : ' player KOs') + ' wins.';
       updateKillHud();
     }
-    gmMode.addEventListener('change', function () { gm.mode = gmMode.value | 0; if (!gm.t[gm.mode]) gm.t[gm.mode] = GM_DEFAULT[gm.mode]; syncGmControls(); });
+    gmMode.addEventListener('change', function () { gm.mode = gmMode.value | 0; if (!gm.t[gm.mode]) gm.t[gm.mode] = GM_DEFAULT[gm.mode]; if (gm.mode === 4) { mapSel = 1; mapSelect.value = '1'; } syncGmControls(); });
     gmTarget.addEventListener('input', function () { var v = Math.max(1, Math.min(9999, gmTarget.value | 0)); if (gm.mode) { gm.t[gm.mode] = v; } updateKillHud(); });
     gmTarget.addEventListener('keydown', function (e) { e.stopPropagation(); });
     gmMode.addEventListener('keydown', function (e) { e.stopPropagation(); });
@@ -1820,22 +2119,24 @@
       pKills = 0; bKills = 0; deaths = 0; streak = 0; bestStreak = 0; kills = 0; lastAtk = null;
       weapon = 0; colorIdx = 1; ability = 1; abilityCd = 0; jetFuel = JET_MAX;
       freezeT = 0; poisonT = 0; poisonStacks = 0; nullT = 0; kbActive = false; dashT = 0; velY = 0; mvx = 0; mvz = 0;
-      var cr = randomCorner(); pos.set(cr[0], EYE, cr[1]);
+      var cr = randomCorner(); pos.set(cr[0], EYE + (cr[2] || 0), cr[1]);
       setClass(1, true); showWeapon(); showAbility(); showHp();
+      if (cpActive) { cpReset(); applyTeamLoadout(); }
       if (botHostNow) for (var i = 0; i < bots.length; i++) {
-        var b = bots[i]; b.alive = true; b.hp = b.max; b.x = b.spawn[0]; b.z = b.spawn[1]; b.wp = b.spawn[2]; b.y = 0; b.freeze = 0; b.poison = 0; b.stacks = 0; b.nul = 0; b.airborne = false; b.route = null;
+        var b = bots[i]; b.alive = true; b.hp = b.max; b.x = b.spawn[0]; b.z = b.spawn[1]; b.wp = b.spawn[2]; b.y = b.spawn[3] || 0; b.lastHit = null; b.freeze = 0; b.poison = 0; b.stacks = 0; b.nul = 0; b.airborne = false; b.route = null;
         b.G.visible = true; b.bar.visible = true;
       }
       matchOver = false; updateKillHud();
     }
-    endMatchHook = function (iWon, winnerName) {
+    endMatchHook = function (iWon, winnerName, noEmit) {
       matchOver = true; menuOpen = true; wantFire = false; menuEl.style.display = 'none';
       if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
       var r = rules();
-      if (iWon) { sfx('kill'); if (room) room.emit('end', { w: myPeerId() }).catch(function () {}); }
+      if (iWon) sfx('kill');
+      if (iWon && !noEmit && room) room.emit('end', { w: myPeerId() }).catch(function () {});
       resEl.className = iWon ? 'win' : 'lose'; resEl.style.display = 'flex';
       document.getElementById('resTitle').textContent = iWon ? 'VICTORY' : 'DEFEAT';
-      document.getElementById('resSub').textContent = (iWon ? 'You' : winnerName || 'Another player') + (iWon ? ' reached ' : ' reached ') +
+      document.getElementById('resSub').textContent = r.mode === 4 ? (iWon ? 'Your team (' : 'Team ') + winnerName + (iWon ? ')' : '') + ' reached ' + r.target + ' points.' : (iWon ? 'You' : winnerName || 'Another player') + ' reached ' +
         (r.mode === 1 ? r.target + ' points' : r.mode === 2 ? 'a ' + r.target + ' kill streak' : r.target + ' player KOs') + '.';
       while (resRows.firstChild) resRows.removeChild(resRows.firstChild);
       [['Your score', myScore()], ["Players KO'd", pKills], ["Bots KO'd", bKills], ['Deaths', deaths], ['Best streak', bestStreak]].forEach(function (a) {
@@ -1921,14 +2222,14 @@
       if (room) room.emit('ko', { p: [+pos.x.toFixed(2), +(pos.y - EYE).toFixed(2), +pos.z.toFixed(2)], by: by }).catch(function () {});
       hp = HP_MAX; velY = 0; mvx = 0; mvz = 0;
       freezeT = 0; poisonT = 0; poisonStacks = 0; nullT = 0; kbActive = false; dashT = 0; jetFuel = JET_MAX;
-      var cr = randomCorner(); pos.set(cr[0], EYE, cr[1]);
-      applyCatchupLoadout();                         // the further behind you are on the scoreboard, the better your new loadout
+      var cr = randomCorner(); pos.set(cr[0], EYE + (cr[2] || 0), cr[1]);
+      if (cpActive) { applyTeamLoadout(); } else applyCatchupLoadout();   // the further behind you are on the scoreboard, the better your new loadout
     }
     showHp();
     return died;
   }
   function randomCorner() {                          // a random corner, preferring ones with nobody close by
-    var cs = [[-15, -36], [15, -36], [-15, 36], [15, 36]], free = [];
+    var cs = FLOOR ? [[-15, -36], [15, -36], [-15, 36], [15, 36]] : cpActive ? ISL.corners.slice(myTeam * 2, myTeam * 2 + 2) : ISL.corners, free = [];   // control points: each team spawns on its own end island
     for (var i = 0; i < cs.length; i++) {
       var ok = true;
       for (var id in avatars) { var a = avatars[id].position; if (Math.abs(a.x - cs[i][0]) < 10 && Math.abs(a.z - cs[i][1]) < 10) { ok = false; break; } }
@@ -1951,6 +2252,7 @@
     showHp();
   }
   function hitByShot(s, direct, x, z) {              // an enemy projectile hit us (direct) or exploded next to us
+    if (friendly(s.owner)) return;                   // team modes: no friendly fire
     var died = damagePlayer(direct ? s.dmg : s.dmg * 0.5, false, s.owner, (s.orb ? 'orb' : s.rocket ? 'rocket' : 'bomb') + (direct ? '' : ' splash'));
     if (!died) statusMe(s.ci, direct ? s.v.x : pos.x - x, direct ? s.v.z : pos.z - z, s.owner);
   }
@@ -2033,6 +2335,7 @@
   }
   function healSpot(k, salt) {                              // a random open spot (not inside or hugging a wall)
     var r = rng(k * 7919 + 13 + (salt || 0));
+    if (!FLOOR) return ISL.spots[Math.floor(r() * ISL.spots.length)];      // islands: a fixed list of safe spots, [x, z, height]
     for (var n = 0; n < 40; n++) {
       var x = (r() * 2 - 1) * 18, z = (r() * 2 - 1) * 38, ok = true;
       for (var i = 0; i < WALLS.length; i++) {
@@ -2054,11 +2357,11 @@
       if (!b) {
         var sp = healSpot(k);
         b = healBoxes[k] = makeCross();
-        b.userData = { x: sp[0], z: sp[1] };
+        b.userData = { x: sp[0], z: sp[1], y: sp[2] || 0 };
         scene.add(b);
       }
       b.scale.setScalar(Math.max(0.02, sc));
-      b.position.set(b.userData.x, sc * 0.5 + 0.25 + Math.sin(t * 2 + k) * 0.08, b.userData.z);
+      b.position.set(b.userData.x, b.userData.y + sc * 0.5 + 0.25 + Math.sin(t * 2 + k) * 0.08, b.userData.z);
       b.rotation.y = t * 1.2 + k;
       var dx = pos.x - b.userData.x, dz = pos.z - b.userData.z;
       if (hp < HP_MAX && Math.abs(pos.y - EYE - b.position.y) < 2.2 && Math.sqrt(dx * dx + dz * dz) < 0.5 * sc + 0.6) {
@@ -2066,8 +2369,8 @@
         if (amt > 0) {
           healPlayer(amt); healTaken[k] = true; sfx('heal');
           if (room) room.emit('take', { t: 'h', k: k }).catch(function () {});
-          burst(b.userData.x, 1, b.userData.z, new THREE.Color(0x33ff77), 1.5);
-          floatText('+' + amt, b.userData.x, 2, b.userData.z, '#4dff88');
+          burst(b.userData.x, b.userData.y + 1, b.userData.z, new THREE.Color(0x33ff77), 1.5);
+          floatText('+' + amt, b.userData.x, b.userData.y + 2, b.userData.z, '#4dff88');
         }
       }
     }
@@ -2099,6 +2402,7 @@
     return g;
   }
   function updateLoot(t) {
+    if (cpActive) { for (var lid in lootBoxes) { scene.remove(lootBoxes[lid]); delete lootBoxes[lid]; } return; }   // control points: fixed loadout, no chests
     var nowMs = netNow(), cur = Math.floor(nowMs / LOOT_SLOT), live = {};
     for (var k = cur - Math.ceil(LOOT_LIFE / LOOT_SLOT); k <= cur; k++) {
       var age = nowMs - k * LOOT_SLOT;
@@ -2108,11 +2412,11 @@
       if (!b) {
         var sp = healSpot(k, 555555);
         b = lootBoxes[k] = makeChest();
-        b.userData = { x: sp[0], z: sp[1] };
+        b.userData = { x: sp[0], z: sp[1], y: sp[2] || 0 };
         b.scale.setScalar(0.9);
         scene.add(b);
       }
-      b.position.set(b.userData.x, 0.75 + Math.sin(t * 2.2 + k) * 0.1, b.userData.z);
+      b.position.set(b.userData.x, b.userData.y + 0.75 + Math.sin(t * 2.2 + k) * 0.1, b.userData.z);
       b.rotation.y = t * 1.5 + k;
       var dx = pos.x - b.userData.x, dz = pos.z - b.userData.z;
       if (Math.abs(pos.y - EYE - b.position.y) < 2.2 && Math.sqrt(dx * dx + dz * dz) < 1.05) {
@@ -2123,8 +2427,8 @@
         showWeapon(); showAbility();
         lootTaken[k] = true; sfx('loot');
         if (room) room.emit('take', { t: 'l', k: k }).catch(function () {});
-        burst(b.userData.x, 1, b.userData.z, new THREE.Color(0xc98a4b), 1.8);
-        floatText('LOOT', b.userData.x, 2, b.userData.z, '#f0c080');
+        burst(b.userData.x, b.userData.y + 1, b.userData.z, new THREE.Color(0xc98a4b), 1.8);
+        floatText('LOOT', b.userData.x, b.userData.y + 2, b.userData.z, '#f0c080');
       }
     }
     for (var id in lootBoxes) {
@@ -2183,6 +2487,7 @@
     rings.push({ g: g, mat: mat, r: 1, mine: !!mine, owner: owner, ci: ci | 0, hit: false, hitMe: false, org: g.position.clone(), f: f, n: new THREE.Vector3().crossVectors(f, rt) });
   }
   function ringHitMe(o) {                          // an enemy's wave passing through us (each wave hits once)
+    if (friendly(o.owner)) return;
     var v = new THREE.Vector3(pos.x - o.org.x, pos.y - EYE + CLASSES[pc].h * 0.45 - o.org.y, pos.z - o.org.z);
     var vn = v.dot(o.n);
     if (Math.abs(vn) > 1.5) return;
@@ -2333,6 +2638,7 @@
     }
     velY -= 20 * dt;
     pos.y += velY * dt;
+    if (!FLOOR && pos.y - EYE < -30) { velY = 0; damagePlayer(1e6, false, null, 'void'); }   // fell off the island: knocked out (credit goes to whoever hit you last)
     if (pos.y > EYE + groundH + 0.05) onGround = false;   // walked off a ledge: you're airborne
     if (pos.y <= EYE + groundH) {
       if (!onGround && velY < -4) { landDip = Math.min(0.2, -velY * 0.014); sfx('thud'); }   // knees bend on hard landings
@@ -2346,7 +2652,7 @@
     collideShots(dt);
     updateShots(dt);
     updateBursts(dt);
-    updateFx(dt); updateVfx(dt); checkWin();
+    updateFx(dt); updateVfx(dt); checkWin(); if (desiredMap() !== curMap) applyMap(desiredMap()); if (!FLOOR) updateIslandFx(dt); updateCp(dt, now / 1000);
     updateBots(dt);
     sendBots(now);
     updateFloaters(dt);
