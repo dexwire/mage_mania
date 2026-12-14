@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Movement Test</title>
-<meta name="claude:search" content="A bare-bones multiplayer first-person 3D movement prototype. Walk, look, jump and lob grenades, fire rockets, send out an expanding ring wave and use double jump, dash or teleport abilities, and pick projectile colours, and watch shots burst on walls, players and the floor, inside a dimly lit rectangular figure-eight arena with two rooms and a crossing corridor, shoot patrolling wizard target bots (a penguin, a gnome, a jack-in-the-box and a T-Rex) to test damage and element effects (poison, ice, fire), collect shrinking green heal crosses and purple loot chests that randomize your weapon, colour, ability and body (gnome, penguin or jack-in-the-box, each with its own size, health and sprint stamina), while seeing other people who have the page open as little wizard characters. Works with a gamepad or keyboard and mouse. Resembles a simple shared sandbox or netcode test scene.">
+<title>Mage Mania</title>
+<meta name="claude:search" content="Mage Mania: a multiplayer first-person wizard arena, set in a castle or on floating sky islands. Choose a form (penguin, gnome, jack-in-the-box or T-Rex), a weapon (bomb, rocket, wave or big orb) and an element (fire, ice, poison or void), then dash, double jump, teleport or fly a jetpack. Fight patrolling bots and other players, grab heal crosses and brown loot chests, and play free-for-all, first-to-score, streak, KO or capture-point matches. Join friends with a short code. Works with a gamepad or keyboard and mouse.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
   :root { box-sizing: border-box; --hud-bg: rgba(255,255,255,0.8); --hud-fg: #1a1d24; --bg: #dfe3ea; }
@@ -187,7 +187,7 @@
     <h2>Map</h2>
     <div class="row"><select id="mapSelect" aria-label="Map"><option value="0">Castle</option><option value="1">Sky islands</option></select></div>
     <h2>Game mode</h2>
-    <div class="row"><select id="gmMode" aria-label="Game mode"><option value="0">Free play (no goal)</option><option value="1">First to a score</option><option value="2">First to a kill streak</option><option value="3">First to player KOs</option><option value="4">Control points (Sky islands, T-Rex)</option></select><input id="gmTarget" type="number" min="1" max="9999" step="1" aria-label="Target"></div>
+    <div class="row"><select id="gmMode" aria-label="Game mode"><option value="0">Free play (no goal)</option><option value="1">First to a score</option><option value="2">First to a kill streak</option><option value="3">First to player KOs</option><option value="4">Control points (Sky islands, T-Rex)</option><option value="5">Coin rush (Gnome, jump, lob, ice)</option></select><input id="gmTarget" type="number" min="1" max="9999" step="1" aria-label="Target"></div>
     <p id="gmNote"></p>
     <div class="row"><button id="menuSound" type="button">Sound: on</button></div>
     <h2>Play with friends</h2>
@@ -200,7 +200,7 @@
     <p><b>Keyboard:</b> WASD move · arrows look · Space jump · Shift sprint · F or click fire · E ability · Tab scoreboard · Esc or P menu · M sound</p>
     <p><b>Controller:</b> sticks move and look · A jump · RT fire · LT ability · stick click or bumper sprint · Start menu</p>
     <p>Colours: <b>Fire</b> knockback and +30% damage · <b>Ice</b> freezes · <b>Poison</b> damage over time · <b>Void</b> nullifies the target's movement ability and sprint for 3 s (another void hit resets the timer; bots are slowed).</p>
-    <p>Dash goes the way you are moving. <b>Jetpack:</b> hold the ability button to climb (limited fuel, refills on the ground). Heal crosses cure poison. Brown chests give a random weapon, colour, ability and form. Everyone starts as a Penguin with Freeze, Lob and Dash; each time you go down you get a new loadout, and the further behind the leader you are, the better it is.</p>
+    <p>Dash goes the way you are moving, and you aim it up or down with where you look (dash backwards while looking down and you go back and up). <b>Jetpack:</b> hold the ability button to climb (limited fuel, refills on the ground). Heal crosses cure poison. Brown chests give a random weapon, colour, ability and form. Everyone starts as a Penguin with Freeze, Lob and Dash; each time you go down you get a new loadout, and the further behind the leader you are, the better it is.</p>
   </div>
 </div>
 <div id="hud">
@@ -615,7 +615,7 @@
   }
 
   // ---------- Networking ----------
-  // No host: every player is the authority on their OWN avatar and broadcasts it
+  // Every player is the authority on their OWN avatar and broadcasts it (the longest-present player also runs the bots and the match rules)
   // as "presence" (absolute state, ~20Hz). Discrete actions (lobs) are events that
   // carry launch parameters; every client simulates the arc locally. If anyone
   // quits, nothing breaks: their presence just disappears for everyone else.
@@ -633,7 +633,7 @@
   function scoreOf(pk, bk, dt, bs) { return Math.max(0, pk * 100 + bs * 40 + bk * 25 - dt * 20); }
   var pKills = 0, bKills = 0, deaths = 0, streak = 0, bestStreak = 0;
   // ---- Game mode: free play, or first to reach a score / kill streak / number of player KOs. Whoever runs the bots (the host) picks it for everyone. ----
-  var gm = { mode: 0, t: [0, 500, 5, 10, 200] }, matchOver = false, endMatchHook = null, mapSel = 0;
+  var gm = { mode: 0, t: [0, 500, 5, 10, 200, 10] }, matchOver = false, endMatchHook = null, mapSel = 0;
   function desiredMap() {                          // like the game mode, the host (whoever runs the bots) picks the map for everybody
     if (rules().mode === 4) return 1;               // control points only exist on the sky islands
     if (!room || botHost()) return mapSel;
@@ -666,6 +666,28 @@
     if (n[0] !== n[1]) return n[0] < n[1] ? 0 : 1;
     var id = String(myPeerId() || ''), h = 0; for (var k = 0; k < id.length; k++) h += id.charCodeAt(k);
     return h % 2;
+  }
+  function applyCoinLoadout() { setClass(0); hp = HP_MAX; colorIdx = 1; weapon = 0; ability = 0; jetFuel = JET_MAX; abilityCd = 0; showWeapon(); showAbility(); showHp(); }   // Gnome, extra jump, lob bomb, freeze
+  function updateCoin() {
+    var want = rules().mode === 5;
+    if (want === coinActive) return;
+    coinActive = want; coins = 0;
+    if (want) applyCoinLoadout();
+    else { setClass(1); hp = HP_MAX; colorIdx = 1; weapon = 0; ability = 1; abilityCd = 0; showWeapon(); showAbility(); showHp(); }
+    updateKillHud();
+  }
+  function makeCoinSprite() {                       // the gold number floating above a player's head
+    var cv = document.createElement('canvas'); cv.width = 128; cv.height = 64;
+    var tex = new THREE.CanvasTexture(cv), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    sp.scale.set(1.5, 0.75, 1); sp.renderOrder = 5; scene.add(sp);
+    return { sp: sp, cv: cv, tex: tex, n: -1 };
+  }
+  function drawCoinSprite(o, n) {
+    var c = o.cv.getContext('2d'); c.clearRect(0, 0, 128, 64);
+    c.beginPath(); c.arc(30, 32, 18, 0, 6.283); c.fillStyle = '#ffd23f'; c.fill(); c.lineWidth = 4; c.strokeStyle = '#a87400'; c.stroke();
+    c.fillStyle = '#a87400'; c.font = 'bold 22px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('$', 30, 33);
+    c.font = 'bold 40px system-ui, sans-serif'; c.textAlign = 'left'; c.lineWidth = 6; c.strokeStyle = '#000'; c.strokeText(String(n), 58, 34); c.fillStyle = '#ffe066'; c.fillText(String(n), 58, 34);
+    o.tex.needsUpdate = true; o.n = n;
   }
   function applyTeamLoadout() { setClass(3); hp = HP_MAX; colorIdx = 0; weapon = 1; ability = 3; jetFuel = JET_MAX; abilityCd = 0; showWeapon(); showAbility(); showHp(); }
   function cpHostTick(dt) {
@@ -766,7 +788,7 @@
     var l = room.peers(), h = hostId();
     for (var i = 0; i < l.length; i++) {
       if (l[i].peer === h && l[i].presence && typeof l[i].presence.gm === 'number') {
-        var m = l[i].presence.gm | 0; return { mode: m >= 0 && m <= 4 ? m : 0, target: Math.max(1, Math.min(9999, num(l[i].presence.gt, 1) | 0)) };
+        var m = l[i].presence.gm | 0; return { mode: m >= 0 && m <= 5 ? m : 0, target: Math.max(1, Math.min(9999, num(l[i].presence.gt, 1) | 0)) };
       }
     }
     return myRules();
@@ -774,16 +796,18 @@
   function goalText() {
     var r = rules(); if (!r.mode) return '';
     if (r.mode === 4) return '';
-    return ' · ' + ['', 'Score ' + myScore() + ' / ' + r.target, 'Streak ' + streak + ' / ' + r.target, 'Player KOs ' + pKills + ' / ' + r.target][r.mode];
+    return ' · ' + ['', 'Score ' + myScore() + ' / ' + r.target, 'Streak ' + streak + ' / ' + r.target, 'Player KOs ' + pKills + ' / ' + r.target, '', 'Coins ' + coins + ' / ' + r.target][r.mode];
   }
   function checkWin() {
     if (matchOver || !endMatchHook) return;
     var r = rules(); if (!r.mode || r.mode === 4) return;
-    var v = r.mode === 1 ? myScore() : r.mode === 2 ? streak : pKills;
+    var v = r.mode === 1 ? myScore() : r.mode === 2 ? streak : r.mode === 3 ? pKills : coins;
     if (v >= r.target) endMatchHook(true, null);
   }     // scoreboard stats (streak counts players only)
+  var coins = 0, coinActive = false;                 // coin rush: bot KO = 1 coin, player KO = all of their coins
   function addKill(isBot) {
     if (matchOver) return;
+    if (isBot && coinActive) coins++;
     kills++; if (isBot) bKills++; else { pKills++; streak++; if (streak > bestStreak) bestStreak = streak; }
     updateKillHud(); sfx('kill');
   }
@@ -862,7 +886,7 @@
     var x = num(d.p[0], 0), y = num(d.p[1], 0), z = num(d.p[2], 0);
     burst(x, y + 1, z, new THREE.Color(0xff7043), 3.5); sfx('ko', x, z);
     floatText('KO', x, y + 2.3, z, '#ff4d4d');
-    if (d.by && d.by === myPeerId()) addKill(false);    // we were the one who knocked them out
+    if (d.by && d.by === myPeerId()) { addKill(false); if (coinActive && !matchOver) coins += Math.max(0, Math.min(9999, num(d.c, 0) | 0)); }    // we were the one who knocked them out
   }
   if (window.claude && claude.use) {       // running inside Claude: its built-in room
     claude.use('room').then(function (r) {
@@ -1036,6 +1060,7 @@
     scene.remove(av); disposeTree(av);
     var au = av.userData;
     if (au.bar) { scene.remove(au.bar); au.barBg.dispose(); au.barFillMat.dispose(); }
+    if (au.coin) { scene.remove(au.coin.sp); au.coin.tex.dispose(); au.coin.sp.material.dispose(); }
     delete avatars[id];
   }
   function num(v, fallback) { return typeof v === 'number' && isFinite(v) ? v : fallback; }
@@ -1086,6 +1111,12 @@
           au.barFill.scale.x = Math.max(0.001, f); au.barFill.position.x = -0.6 * (1 - f);
           au.barFillMat.color.setHex(f > 0.5 ? 0x4dff88 : f > 0.25 ? 0xffe066 : 0xff4d4d);
         }
+        if (coinActive && num(s.co, -1) >= 0) {
+          var cn = Math.min(9999, num(s.co, 0) | 0);
+          if (!au.coin) au.coin = makeCoinSprite();
+          if (au.coin.n !== cn) drawCoinSprite(au.coin, cn);
+          au.coin.sp.visible = true; au.coin.sp.position.set(av.position.x, av.position.y + au.h + 1.1, av.position.z);
+        } else if (au.coin) au.coin.sp.visible = false;
         var tint = (s.f === 1) ? 0x6ab0ff : (s.vl === 1) ? 0xb04dff : (num(s.ps, 0) > 0) ? 0x6aff8a : (cpActive && (s.tm === 0 || s.tm === 1)) ? TEAM_HEX[s.tm] : au.baseTint;   // blue = frozen, purple = nullified (void), green = poisoned
         if (s.j === 1) for (var jr = 0; jr < 2; jr++) addPart(fxSph, jr ? 0xffb020 : 0xff6a3d, av.position.x + rnd(-0.15, 0.15), av.position.y + 0.35, av.position.z + rnd(-0.15, 0.15), rnd(-0.6, 0.6), rnd(-4, -2), rnd(-0.6, 0.6), 6, 0.35, rnd(0.07, 0.12), {});
         if (tint !== au.curTint) { au.curTint = tint; au.tintMat.color.setHex(tint); au.tintMat.emissive.setHex(tint); }
@@ -1102,7 +1133,7 @@
     lastSend = now;
     room.presence({ x: +pos.x.toFixed(2), y: +(pos.y - EYE).toFixed(2), z: +pos.z.toFixed(2), yaw: +yaw.toFixed(3), t: pc,
                     h: Math.max(0, Math.round(hp)), m: HP_MAX, f: freezeT > 0 ? 1 : 0, ps: poisonT > 0 ? poisonStacks : 0, vl: nullT > 0 ? 1 : 0,
-                    a: +myAge().toFixed(1), n: Date.now(), u: myU, k: kills, j: jetOn ? 1 : 0, pk: pKills, bk: bKills, dt: deaths, bs: bestStreak, gm: gm.mode, gt: gm.t[gm.mode], mp: mapSel, tm: cpActive ? myTeam : -1, cp: cpActive && botHostNow ? cpS.map(function (c) { return [c.o, c.ct, Math.round(c.pr * 10)]; }) : null, ts: cpActive && botHostNow ? [+tsc[0].toFixed(1), +tsc[1].toFixed(1)] : null })
+                    a: +myAge().toFixed(1), n: Date.now(), u: myU, k: kills, j: jetOn ? 1 : 0, co: coinActive ? coins : -1, pk: pKills, bk: bKills, dt: deaths, bs: bestStreak, gm: gm.mode, gt: gm.t[gm.mode], mp: mapSel, tm: cpActive ? myTeam : -1, cp: cpActive && botHostNow ? cpS.map(function (c) { return [c.o, c.ct, Math.round(c.pr * 10)]; }) : null, ts: cpActive && botHostNow ? [+tsc[0].toFixed(1), +tsc[1].toFixed(1)] : null })
       .catch(function () {});
   }
 
@@ -1167,7 +1198,7 @@
       loot:    function (o) { tone('triangle', 392, 392, 0.1, 0.35, 0, o); tone('triangle', 523, 523, 0.1, 0.35, 0.08, o); tone('triangle', 659, 659, 0.1, 0.35, 0.16, o); tone('triangle', 1047, 1047, 0.3, 0.35, 0.24, o); tone('sine', 2093, 2093, 0.25, 0.12, 0.26, o); },
       down:    function (o) { tone('sawtooth', 400, 60, 0.7, 0.45, 0, o); noise(0.5, 0.4, 'lowpass', 1500, 100, 0, o); },
       kill:    function (o) { tone('square', 660, 660, 0.08, 0.3, 0, o); tone('square', 990, 990, 0.18, 0.3, 0.08, o); },
-      orb:     function (o, k) { tone('sine', 90, 55, 0.6, 0.55, 0, o); tone('sawtooth', 200, 80, 0.5, 0.2, 0, o); noise(0.5, 0.3, 'lowpass', 900, 200, 0, o); },
+      orb:     function (o) { tone('sine', 90, 55, 0.6, 0.55, 0, o); tone('sawtooth', 200, 80, 0.5, 0.2, 0, o); noise(0.5, 0.3, 'lowpass', 900, 200, 0, o); },
       ko:      function (o) { tone('square', 500, 100, 0.35, 0.3, 0, o); noise(0.2, 0.4, 'lowpass', 2000, 200, 0, o); }
     };
     function play(name, x, z, k) {                    // x, z: where it happened (omit for sounds on the player); k: variant
@@ -1226,7 +1257,7 @@
     }
   }
   var fireCooldown = 0, weapon = 0;   // starts on Lob
-  // Projectile colour (rolled from loot boxes); everyone sees the colour the shooter picked
+  // Projectile colour (rolled from chests and respawns); everyone sees the colour the shooter picked
   var COLORS = [
     { name: 'Red', hex: 0xff4d4d },
     { name: 'Blue', hex: 0x4d9bff },
@@ -1239,7 +1270,7 @@
     var e = COLORS[(i | 0)];
     return new THREE.Color(e ? e.hex : COLORS[0].hex);
   }
-  // ---- Kit HUD: icons + labels. Element order matches COLORS (Red/Fire, Blue/Ice, Green/Poison) ----
+  // ---- Kit HUD: icons + labels. Element order matches COLORS (Fire, Ice, Poison, Void) ----
   function svg(d) { return '<svg viewBox="0 0 24 24">' + d + '</svg>'; }
   var ICON = {
     bomb:   svg('<circle cx="11" cy="14" r="6"/><path d="M15 9.5l3-3.5M18 3v2M20.5 5.5h-2"/>'),
@@ -1275,7 +1306,7 @@
   }
   function ktxt(card, s) { var el = card.querySelector('span'); if (el._t !== s) { el._t = s; el.textContent = s; } }
 
-  // Abilities (LT / E to use; loot boxes change which one you have)
+  // Abilities (LT / E to use; chests and respawns change which one you have)
   var ability = 1, abilityCd = 0, prevAbUse = false, dashT = 0, jumpsLeft = 2, inMX = 0, inMZ = 0;
   var dashDir = new THREE.Vector3();
   var ABILITIES = [
@@ -1298,12 +1329,13 @@
     if (ability === 0) {                 // extra jump: works in mid-air
       if (onGround || jumpsLeft <= 0) return;   // air only: 2 charges, refilled on touching the ground
       abilityFxNet(0, pos.x, pos.y - EYE, pos.z, 0, 0, 0); velY = 9.5; onGround = false; jumpsLeft--; sfx('airjump');
-    } else if (ability === 1) {          // dash: ~8m burst exactly where you're looking (up and down too)
-      var cp = Math.cos(pitch), dx = -sn * cp, dy = Math.sin(pitch), dz = -cs * cp;
-
+    } else if (ability === 1) {          // dash: ~8 m burst. W = where you look (up and down too), S = the opposite, A/D = sideways
+      var cp = Math.cos(pitch), fx = -sn * cp, fy = Math.sin(pitch), fz = -cs * cp;      // where you're looking, in 3D
       var ml = Math.sqrt(inMX * inMX + inMZ * inMZ);
-      if (ml > 0.2) dashDir.set((inMX * cs + inMZ * sn) / ml, 0, (-sn * inMX + cs * inMZ) / ml);   // dash the way you're moving
-      else dashDir.set(dx, dy, dz);                                                              // standing still: where you're looking
+      if (ml > 0.2) {
+        var fw = -inMZ / ml, st = inMX / ml;                                             // forward / sideways share of your input
+        dashDir.set(fx * fw + cs * st, fy * fw, fz * fw - sn * st).normalize();          // so looking down and dashing back goes back AND up
+      } else dashDir.set(fx, fy, fz);                                                    // standing still: straight where you're looking
       dashT = 0.2; sfx('dash'); abilityFxNet(1, pos.x, pos.y - EYE, pos.z, dashDir.x, dashDir.y, dashDir.z);
     } else {                             // teleport 15m straight up, then fall
       abilityFxNet(2, pos.x, pos.y - EYE, pos.z, 0, 0, 0); pos.y += 15; velY = 0; onGround = false; sfx('tele'); abilityFx(2, pos.x, pos.y - EYE, pos.z, 0, 0, 0);
@@ -1314,12 +1346,12 @@
   showAbility();
   // Lob: slow, high arc, short cooldown. Rocket: fast, nearly flat, ~3x the range, long cooldown.
   var WEAPONS = [
-    { name: 'Bomb', speed: 12, lift: 9, g: 20, cd: 0.4, w: 0 },
-    { name: 'Rocket', speed: 26, lift: 2, g: 4, cd: 1.1, w: 1, color: 0xff6a3d },
-    { name: 'Ring', cd: 2, w: 2, color: 0x5ad1ff },  // expanding quarter-ring, short range
-    { name: 'Orb', speed: 8.4, lift: 1.5, g: 2, cd: 5.2, w: 3, color: 0xffffff }   // big slow orb: huge damage and splash, long cooldown
+    { name: 'Bomb', speed: 12, lift: 9, g: 20, cd: 0.35, w: 0 },
+    { name: 'Rocket', speed: 26, lift: 2, g: 4, cd: 0.95, w: 1, color: 0xff6a3d },
+    { name: 'Ring', cd: 1.7, w: 2, color: 0x5ad1ff },  // expanding quarter-ring, short range
+    { name: 'Orb', speed: 8.4, lift: 1.5, g: 2, cd: 4.4, w: 3, color: 0xffffff }   // big slow orb: huge damage and splash, longest cooldown
   ];
-  var RING_DMG = 30;                                   // waves hit for half what they did, but recharge twice as fast and don't reach as far
+  var RING_DMG = 30;                                   // ring waves: modest damage, short range, quick recharge
   var rocketGeo = new THREE.BoxGeometry(0.2, 0.2, 0.9);
   // ---- Projectile collisions: ground, blocks, other players, and you (never the shooter) ----
   function hitAt(x, y, z, owner, gr) {
@@ -1530,8 +1562,8 @@
       if (low) addPart(fxDisc, 0x3a0f5c, x, 0.04, z, 0, 0, 0, 0, 1.6, 0.9 * sz, { flat: true, grow: 0.6, op: 0.6 });
     } else burst(x, y, z, color, sz > 1 ? 2.5 : 1.2);        // unknown colour index: plain burst
   }
-  // ---- Training bots: a penguin, a gnome, a jack-in-the-box and a T-Rex (all in wizard hats) patrol the figure-eight, take damage, show health + damage numbers ----
-  // They live on your screen only (there is no host), and only YOUR shots hurt them.
+  // ---- Training bots: a penguin, a gnome, a jack-in-the-box and a T-Rex (all in wizard hats) patrol the arena, take damage, show health + damage numbers ----
+  // One player (whoever has been in the game longest) simulates them and everyone else follows that player's snapshots; hits are sent to that player.
   var BOT_PATH = [[0, 2], [15, 2], [15, -34], [-12, -34], [-12, 2], [-12, 34], [12, 34], [12, 2]];
   var BOT_PATH_REV = BOT_PATH.slice().reverse();      // the gnome patrols the same route the other way round
   var bots = [], hitBotRef = null;
@@ -2098,7 +2130,7 @@
     // ---- game mode picker, result screen, replay ----
     var gmMode = document.getElementById('gmMode'), gmTarget = document.getElementById('gmTarget'), gmNote = document.getElementById('gmNote');
     var resEl = document.getElementById('result'), resRows = document.getElementById('resRows');
-    var GM_DEFAULT = [0, 500, 5, 10, 200], mapSelect = document.getElementById('mapSelect');
+    var GM_DEFAULT = [0, 500, 5, 10, 200, 10], mapSelect = document.getElementById('mapSelect');
     mapSelect.addEventListener('change', function () { mapSel = mapSelect.value | 0; if (mapSel === 0 && gm.mode === 4) gm.mode = 0; syncGmControls(); });
     mapSelect.addEventListener('keydown', function (e) { e.stopPropagation(); });
     function syncGmControls() {                    // show the real rules; only the host can change them while others are connected
@@ -2108,7 +2140,7 @@
       if (document.activeElement !== gmMode) gmMode.value = String(r.mode);
       if (document.activeElement !== gmTarget) gmTarget.value = r.mode ? String(r.target) : '';
       gmNote.textContent = !mine ? 'The host (whoever has been here longest) picks the map and game mode.' :
-        r.mode === 4 ? 'Sky islands. Everyone is a T-Rex with fire missiles and a jetpack. Bots are T-Rexes here and do not affect capture. Hold each point for 5 s uncontested; the first team to ' + r.target + ' points wins.' : r.mode === 0 ? 'No goal: just play.' : 'First to reach ' + r.target + (r.mode === 1 ? ' points' : r.mode === 2 ? ' in a row (player KOs without going down)' : ' player KOs') + ' wins.';
+        r.mode === 5 ? 'Everyone is a Gnome with extra jump, lob bombs and ice. A bot KO is worth 1 coin; knocking out a player takes ALL their coins. First to ' + r.target + ' coins wins.' : r.mode === 4 ? 'Sky islands. Everyone is a T-Rex with fire missiles and a jetpack. Bots are T-Rexes here and do not affect capture. Hold each point for 5 s uncontested; the first team to ' + r.target + ' points wins.' : r.mode === 0 ? 'No goal: just play.' : 'First to reach ' + r.target + (r.mode === 1 ? ' points' : r.mode === 2 ? ' in a row (player KOs without going down)' : ' player KOs') + ' wins.';
       updateKillHud();
     }
     gmMode.addEventListener('change', function () { gm.mode = gmMode.value | 0; if (!gm.t[gm.mode]) gm.t[gm.mode] = GM_DEFAULT[gm.mode]; if (gm.mode === 4) { mapSel = 1; mapSelect.value = '1'; } syncGmControls(); });
@@ -2121,6 +2153,7 @@
       freezeT = 0; poisonT = 0; poisonStacks = 0; nullT = 0; kbActive = false; dashT = 0; velY = 0; mvx = 0; mvz = 0;
       var cr = randomCorner(); pos.set(cr[0], EYE + (cr[2] || 0), cr[1]);
       setClass(1, true); showWeapon(); showAbility(); showHp();
+      coins = 0; if (coinActive) applyCoinLoadout();
       if (cpActive) { cpReset(); applyTeamLoadout(); }
       if (botHostNow) for (var i = 0; i < bots.length; i++) {
         var b = bots[i]; b.alive = true; b.hp = b.max; b.x = b.spawn[0]; b.z = b.spawn[1]; b.wp = b.spawn[2]; b.y = b.spawn[3] || 0; b.lastHit = null; b.freeze = 0; b.poison = 0; b.stacks = 0; b.nul = 0; b.airborne = false; b.route = null;
@@ -2137,7 +2170,7 @@
       resEl.className = iWon ? 'win' : 'lose'; resEl.style.display = 'flex';
       document.getElementById('resTitle').textContent = iWon ? 'VICTORY' : 'DEFEAT';
       document.getElementById('resSub').textContent = r.mode === 4 ? (iWon ? 'Your team (' : 'Team ') + winnerName + (iWon ? ')' : '') + ' reached ' + r.target + ' points.' : (iWon ? 'You' : winnerName || 'Another player') + ' reached ' +
-        (r.mode === 1 ? r.target + ' points' : r.mode === 2 ? 'a ' + r.target + ' kill streak' : r.target + ' player KOs') + '.';
+        (r.mode === 1 ? r.target + ' points' : r.mode === 2 ? 'a ' + r.target + ' kill streak' : r.mode === 5 ? r.target + ' coins' : r.target + ' player KOs') + '.';
       while (resRows.firstChild) resRows.removeChild(resRows.firstChild);
       [['Your score', myScore()], ["Players KO'd", pKills], ["Bots KO'd", bKills], ['Deaths', deaths], ['Best streak', bestStreak]].forEach(function (a) {
         var tr = document.createElement('tr'); cell(tr, a[0]); cell(tr, String(a[1]), 'n'); resRows.appendChild(tr);
@@ -2219,11 +2252,12 @@
     if (hp <= 0) {                                   // down: back to a random corner with full health
       died = true; sfx('down'); deaths++; streak = 0;
       var by = (performance.now() - lastAtkT < 15000) ? lastAtk : null; lastAtk = null;
-      if (room) room.emit('ko', { p: [+pos.x.toFixed(2), +(pos.y - EYE).toFixed(2), +pos.z.toFixed(2)], by: by }).catch(function () {});
+      if (room) room.emit('ko', { p: [+pos.x.toFixed(2), +(pos.y - EYE).toFixed(2), +pos.z.toFixed(2)], by: by, c: coinActive ? coins : 0 }).catch(function () {});
+      coins = 0;
       hp = HP_MAX; velY = 0; mvx = 0; mvz = 0;
       freezeT = 0; poisonT = 0; poisonStacks = 0; nullT = 0; kbActive = false; dashT = 0; jetFuel = JET_MAX;
       var cr = randomCorner(); pos.set(cr[0], EYE + (cr[2] || 0), cr[1]);
-      if (cpActive) { applyTeamLoadout(); } else applyCatchupLoadout();   // the further behind you are on the scoreboard, the better your new loadout
+      if (coinActive) applyCoinLoadout(); else if (cpActive) { applyTeamLoadout(); } else applyCatchupLoadout();   // the further behind you are on the scoreboard, the better your new loadout
     }
     showHp();
     return died;
@@ -2379,8 +2413,8 @@
     }
   }
   // ---- Loot chests (brown) ----
-  // Same clock-based spawning as the heal boxes (every 15 s, gone after 45 s) but they never shrink. Picking one up
-  // rolls you a random weapon + colour + ability. Manual switching is gone: loot boxes are the only way to change kit.
+  // Same clock-based spawning as the heal crosses (every 15 s, gone after 45 s) but they never shrink. Picking one up
+  // rolls you a random weapon + colour + ability + form. Besides chests, you also get a new loadout each time you go down.
   var LOOT_SLOT = 15000, LOOT_LIFE = 45000;
   var lootBoxes = {}, lootTaken = {};
   var chestGoldMat = new THREE.MeshLambertMaterial({ color: 0xffc83d, emissive: 0xffc83d, emissiveIntensity: 0.35 });
@@ -2402,6 +2436,7 @@
     return g;
   }
   function updateLoot(t) {
+    if (coinActive) { for (var cid in lootBoxes) { scene.remove(lootBoxes[cid]); delete lootBoxes[cid]; } return; }   // coin rush: fixed loadout, no chests
     if (cpActive) { for (var lid in lootBoxes) { scene.remove(lootBoxes[lid]); delete lootBoxes[lid]; } return; }   // control points: fixed loadout, no chests
     var nowMs = netNow(), cur = Math.floor(nowMs / LOOT_SLOT), live = {};
     for (var k = cur - Math.ceil(LOOT_LIFE / LOOT_SLOT); k <= cur; k++) {
@@ -2652,7 +2687,7 @@
     collideShots(dt);
     updateShots(dt);
     updateBursts(dt);
-    updateFx(dt); updateVfx(dt); checkWin(); if (desiredMap() !== curMap) applyMap(desiredMap()); if (!FLOOR) updateIslandFx(dt); updateCp(dt, now / 1000);
+    updateFx(dt); updateVfx(dt); checkWin(); if (desiredMap() !== curMap) applyMap(desiredMap()); if (!FLOOR) updateIslandFx(dt); updateCoin(); updateCp(dt, now / 1000);
     updateBots(dt);
     sendBots(now);
     updateFloaters(dt);
