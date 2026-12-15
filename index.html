@@ -6,11 +6,11 @@
 <meta name="claude:search" content="Mage Mania: a multiplayer first-person wizard arena, set in a castle or on floating sky islands. Choose a form (penguin, gnome, jack-in-the-box or T-Rex), a weapon (bomb, rocket, wave or big orb) and an element (fire, ice, poison or void), then dash, double jump, teleport or fly a jetpack. Fight patrolling bots and other players, grab heal crosses and brown loot chests, and play free-for-all, first-to-score, streak, KO or capture-point matches. Join friends with a short code. Works with a gamepad or keyboard and mouse.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-  :root { box-sizing: border-box; --hud-bg: rgba(255,255,255,0.8); --hud-fg: #1a1d24; --bg: #dfe3ea; }
+  :root { box-sizing: border-box; --hud-bg: rgba(255,255,255,0.8); --hud-fg: #1a1d24; --bg: #dfe3ea; --menu-solid: #ffffff; }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) { --hud-bg: rgba(20,22,28,0.8); --hud-fg: #e8eaf0; --bg: #11131a; }
+    :root:not([data-theme="light"]) { --hud-bg: rgba(20,22,28,0.8); --hud-fg: #e8eaf0; --bg: #11131a; --menu-solid: #1c1f2a; }
   }
-  :root[data-theme="dark"] { --hud-bg: rgba(20,22,28,0.8); --hud-fg: #e8eaf0; --bg: #11131a; }
+  :root[data-theme="dark"] { --hud-bg: rgba(20,22,28,0.8); --hud-fg: #e8eaf0; --bg: #11131a; --menu-solid: #1c1f2a; }
   html, body { height: 100%; margin: 0; background: var(--bg); overflow: hidden; }
   canvas { display: block; width: 100%; height: 100%; }
   #flash { position: fixed; inset: 0; background: #ff3b3b; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
@@ -49,6 +49,29 @@
   #menu select, #menu input[type=number] { font: 600 14px/1 system-ui, sans-serif; padding: 10px; border-radius: 8px; color: var(--hud-fg); background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.5); }
   #menu select { flex: 1; } #menu input[type=number] { width: 90px; }
   #menu select:disabled, #menu input:disabled { opacity: 0.5; }
+  /* dropdowns: solid background and explicit text colour, so the list is readable in dark and light themes (not only the highlighted row) */
+  #menu select, #menu input[type=number], #menu input[type=text] { background: var(--menu-solid); color: var(--hud-fg); }
+  #menu select option, #menu select optgroup { background: var(--menu-solid); color: var(--hud-fg); }
+  #menu input[type=text] { font: 600 14px/1 system-ui, sans-serif; padding: 10px; border-radius: 8px; border: 1px solid rgba(128,128,128,0.5); flex: 1; min-width: 0; text-transform: none; letter-spacing: 0; }
+  #menu .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  #menu .tabbtn { flex: 1; font: 600 14px/1 system-ui, sans-serif; padding: 11px 8px; border-radius: 8px; cursor: pointer; color: var(--hud-fg); background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.5); }
+  #menu .tabbtn.cur { background: rgba(77,124,255,0.3); border-color: #4d7cff; }
+  #menu .tab { display: none; } #menu .tab.on { display: block; }
+  #menu .padhint { font-size: 12px; opacity: 0.65; margin: 0 0 8px; text-align: center; }
+  #menu .frow { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid rgba(128,128,128,0.25); }
+  #menu .frow .fname { font-weight: 700; } #menu .frow .fst { flex: 1; font-size: 12px; opacity: 0.75; min-width: 0; }
+  #menu .frow button, #invitePanel .frow button { padding: 8px 10px; font-size: 13px; }
+  #menu .frow button.x { padding: 8px 9px; }
+  #menu .fempty, #invitePanel .fempty { opacity: 0.7; font-size: 13px; margin: 4px 0; }
+  #menu .who { flex: 1; font-weight: 700; }
+  #menu .sdot, #invitePanel .sdot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; background: #777; }
+  #menu .sdot.on, #invitePanel .sdot.on { background: #4dff88; } #menu .sdot.busy, #invitePanel .sdot.busy { background: #ffd54d; }
+  #invitePanel .frow { display: flex; align-items: center; gap: 6px; padding: 4px 0; } #invitePanel .frow .fst { flex: 1; font-size: 11px; opacity: 0.75; }
+  #menu :focus-visible, .padfocus { outline: 3px solid #ffd54d !important; outline-offset: 2px; }
+  #invToast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 84px); z-index: 18; display: none; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px;
+    color: var(--hud-fg); background: var(--hud-bg); border: 1px solid #4d7cff; box-shadow: 0 0 14px rgba(77,124,255,0.5); font: 600 14px/1.2 system-ui, sans-serif; }
+  #invToast button { font: 600 13px/1 system-ui, sans-serif; padding: 9px 12px; border-radius: 8px; cursor: pointer; color: var(--hud-fg); background: rgba(128,128,128,0.2); border: 1px solid rgba(128,128,128,0.5); }
+  #invToast button.big { background: #4d7cff; color: #fff; border-color: #4d7cff; }
   #result { position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.65); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); pointer-events: auto; }
   #result .card { width: min(420px, calc(100vw - 24px)); box-sizing: border-box; padding: 24px; border-radius: 14px; text-align: center; color: var(--hud-fg); background: var(--hud-bg); border: 1px solid rgba(128,128,128,0.5); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
   #result h1 { margin: 0 0 4px; font-size: 40px; letter-spacing: 0.04em; }
@@ -177,12 +200,17 @@
   <p><b>Play with a friend.</b> Give them your code, or type theirs below.</p>
   <div class="row"><input id="inviteLink" type="text" readonly aria-label="Your invite code" placeholder="Getting your code…"><button id="inviteCopy" type="button">Copy</button></div>
   <div class="row" style="margin-top:6px"><input id="inviteJoin" type="text" aria-label="Friend's code" placeholder="Friend's code" maxlength="40" autocomplete="off"><button id="inviteJoinBtn" type="button">Join</button></div>
+  <p class="note" style="margin:8px 0 2px"><b>Friends</b></p>
+  <div id="panelFriends"></div>
   <p class="stat" id="inviteStatus"></p>
   <p class="note">Connects browser to browser (WebRTC via PeerJS). Keep this tab open while friends are playing. Some strict networks can block direct connections.</p>
 </div>
 <div id="menu">
   <div class="card">
     <h1>Mage Mania</h1>
+    <div class="tabs"><button id="tabbtn-play" class="tabbtn cur" type="button">Play</button><button id="tabbtn-friends" class="tabbtn" type="button">Friends</button><button id="tabbtn-help" class="tabbtn" type="button">Help</button></div>
+    <p class="padhint">Controller: D-pad / left stick move · A select · B resume · LB / RB tabs</p>
+    <div class="tab on" id="tab-play">
     <button id="menuPlay" class="big" type="button">Play</button>
     <h2>Map</h2>
     <div class="row"><select id="mapSelect" aria-label="Map"><option value="0">Castle</option><option value="1">Sky islands</option></select></div>
@@ -190,19 +218,41 @@
     <div class="row"><select id="gmMode" aria-label="Game mode"><option value="0">Free play (no goal)</option><option value="1">First to a score</option><option value="2">First to a kill streak</option><option value="3">First to player KOs</option><option value="4">Control points (Sky islands, T-Rex)</option><option value="5">Coin rush (Gnome, jump, missile, void)</option></select><input id="gmTarget" type="number" min="1" max="9999" step="1" aria-label="Target"></div>
     <p id="gmNote"></p>
     <div class="row"><button id="menuSound" type="button">Sound: on</button></div>
-    <h2>Play with friends</h2>
-    <div class="row"><button id="menuGetCode" type="button">Get my code</button><input id="menuCode" type="text" readonly aria-label="Your invite code" placeholder="Your code"><button id="menuCopyCode" type="button">Copy</button></div>
-    <div class="row"><input id="menuJoinInput" type="text" aria-label="Friend's code" placeholder="Friend's code" maxlength="40" autocomplete="off"><button id="menuJoinBtn" type="button">Join</button></div>
-    <p id="menuNet"></p>
     <h2>Scoreboard</h2>
     <table><thead><tr><th>Player</th><th>Form</th><th class="n">Kills</th></tr></thead><tbody id="menuScores"></tbody></table>
+    </div>
+    <div class="tab" id="tab-friends">
+      <div id="acctOut">
+        <h2>Sign in</h2>
+        <p>Pick a name so friends can find you and invite you, with no codes to share. Your name and friends are saved in this browser. Names are not password protected.</p>
+        <div class="row"><input id="acctName" type="text" maxlength="16" placeholder="Your name (3-16 letters, numbers, _ -)" autocomplete="off"><button id="acctSignIn" type="button">Sign in</button></div>
+        <div class="row"><button id="acctGuest" type="button">Sign in with a random name (no typing)</button></div>
+      </div>
+      <div id="acctIn" style="display:none">
+        <h2>Account</h2>
+        <div class="row"><span id="acctWho" class="who"></span><button id="acctSignOut" type="button">Sign out</button></div>
+        <h2>Invites</h2>
+        <div id="inviteList"></div>
+        <h2>Friends</h2>
+        <div id="friendList"></div>
+        <div class="row"><input id="friendName" type="text" maxlength="16" placeholder="Add a friend by name" autocomplete="off"><button id="friendAdd" type="button">Add</button><button id="friendRefresh" type="button">Refresh</button></div>
+      </div>
+      <p id="acctNote"></p>
+    <h2>Or join with a code</h2>
+    <div class="row"><button id="menuGetCode" type="button">Get my code</button><input id="menuCode" type="text" readonly aria-label="Your invite code" placeholder="Your code"><button id="menuCopyCode" type="button">Copy</button></div>
+    <div class="row"><input id="menuJoinInput" type="text" aria-label="Friend's code" placeholder="Friend's code or @name" maxlength="40" autocomplete="off"><button id="menuJoinBtn" type="button">Join</button></div>
+    <p id="menuNet"></p>
+    </div>
+    <div class="tab" id="tab-help">
     <h2>Controls</h2>
     <p><b>Keyboard:</b> WASD move · arrows look · Space jump · Shift sprint · F or click fire · E ability · Tab scoreboard · Esc or P menu · M sound</p>
-    <p><b>Controller:</b> sticks move and look · A jump · RT fire · LT ability · stick click or bumper sprint · Start menu</p>
+    <p><b>Controller:</b> sticks move and look · A jump · RT fire · LT ability · stick click or bumper sprint · Start menu. <b>In the menu:</b> D-pad or left stick moves, A presses a button (on a dropdown it picks the next choice, and left / right change it), B resumes, LB / RB switch tabs.</p>
     <p>Colours: <b>Fire</b> knockback and +30% damage · <b>Ice</b> freezes · <b>Poison</b> damage over time · <b>Void</b> nullifies the target's movement ability and sprint for 3 s (another void hit resets the timer; bots are slowed).</p>
     <p>Dash goes the way you are moving, and you aim it up or down with where you look (dash backwards while looking down and you go back and up). <b>Jetpack:</b> hold the ability button to climb (limited fuel, refills on the ground). Heal crosses cure poison. Brown chests give a random weapon, colour, ability and form. Everyone starts as a Penguin with Freeze, Lob and Dash; each time you go down you get a new loadout, and the further behind the leader you are, the better it is.</p>
+    </div>
   </div>
 </div>
+<div id="invToast"><span id="invToastTxt"></span><button id="invToastJoin" class="big" type="button">Join</button><button id="invToastNo" type="button">Dismiss</button></div>
 <div id="hud">
   <div id="status"><b>No controller detected</b> – press any button on it</div>
   <div id="net"><b>Solo</b></div>
@@ -979,7 +1029,9 @@
   };
   regNet(pjRoom);
   function toCode(id) { return String(id).replace(/^mm-/, '').toUpperCase(); }          // 'mm-k3x9pq' -> 'K3X9PQ'
-  function parseCode(text) {                       // accepts a code (any case), 'mm-xxxxxx', or a full invite link
+  function parseCode(text) {                       // accepts a code (any case), 'mm-xxxxxx', @name (a signed-in player), or a full invite link
+    var raw = String(text || '').trim();
+    if (raw.charAt(0) === '@') { var nm = raw.slice(1).trim(); return validName(nm) ? idOfName(nm) : null; }
     var t = String(text || '').trim(), m = /[?&]join=([^&#\s]+)/.exec(t);
     if (m) t = m[1];
     t = t.toLowerCase().replace(/^mm-?/, '').replace(/[^a-z0-9]/g, '');
@@ -994,9 +1046,9 @@
     pjStarting = true; netNote = 'connecting…'; pjChanged();
     ensurePeerLib(function (ok) {
       if (!ok) { pjStarting = false; netNote = 'could not load the multiplayer library'; pjChanged(); return; }
-      var tries = 0;
+      var tries = 0, atries = 0;
       (function create() {
-        var id = pjRandomId(), peer;
+        var id = (ACCT && !acctBlocked) ? acctId() : pjRandomId(), peer;
         try { peer = new Peer(id, { debug: 1, config: { iceServers: PJ_ICE } }); }
         catch (e) { pjStarting = false; netNote = 'multiplayer is not available in this browser'; pjChanged(); return; }
         var st = { peer: peer, id: id, open: false, conns: {}, states: {}, dialing: {}, me: null };
@@ -1006,13 +1058,19 @@
           if (jid) { netNote = 'joining your friend…'; pjDial(jid); }
           pjChanged();
         });
-        peer.on('connection', function (c) { c._dialer = c.peer; pjWire(c); });
+        peer.on('connection', function (c) { if (c.metadata && c.metadata.k === 'ctl') { ctlIncoming(c); return; } c._dialer = c.peer; pjWire(c); });   // ctl = a friend's status check or invite
         peer.on('disconnected', function () { try { peer.reconnect(); } catch (e) {} });
         peer.on('error', function (err) {
           var type = err && err.type;
+          if (type === 'unavailable-id' && !st.open && ACCT && !acctBlocked) {          // our own name: a page that just reloaded may still hold it for a moment
+            if (atries++ < 3) { try { peer.destroy(); } catch (e) {} setTimeout(create, 1500); return; }
+            acctBlocked = true; acctNote = 'The name ' + ACCT.name + ' is already signed in somewhere else (another tab or device), so you are playing as a guest here.';
+            try { peer.destroy(); } catch (e) {} create(); return;
+          }
           if (type === 'unavailable-id' && !st.open && tries++ < 4) { try { peer.destroy(); } catch (e) {} create(); return; }
           if (type === 'peer-unavailable') {
             var m = /peer\s+(\S+)/.exec(err.message || ''); if (m && pj) delete pj.dialing[m[1]];
+            if (m && ctlFail(m[1]) && !(pj && pj.dialing[m[1]])) return;                // that was only a friend-status check
             netNote = "couldn't find a player with that code (they may have left)";
           } else if (type === 'network' || type === 'server-error' || type === 'socket-error' || type === 'socket-closed') netNote = 'could not reach the PeerJS server';
           else netNote = 'connection problem (' + type + ')';
@@ -1022,6 +1080,182 @@
       })();
     });
   }
+  // ---------- Accounts, friends and invites ----------
+  // There is no server, so "signing in" means claiming a name: while you are signed in, your PeerJS id IS your name (mmu-<name>). That is how
+  // friends can reach you directly: they ask "are you there?" (status) or send an invite over a short-lived control connection, and you
+  // join them by dialling their id, with no code to copy. The name and friends list live in this browser's localStorage.
+  // Names are first come, first served while the owner is online. To catch someone else reusing a friend's name, every account has a hidden
+  // random id that a friend remembers the first time you meet; if it ever changes, that friend gets a warning mark.
+  var ACCT = null, acctBlocked = false, acctNote = '', friends = [], invites = [], ctlPending = {}, ctlSeq = 0, lastPoll = 0;
+  function validName(n) { return typeof n === 'string' && /^[A-Za-z0-9_-]{3,16}$/.test(n); }
+  function idOfName(n) { return 'mmu-' + String(n).toLowerCase(); }
+  function acctId() { return ACCT ? idOfName(ACCT.name) : null; }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function newUid() { var s = ''; for (var i = 0; i < 16; i++) s += Math.floor(Math.random() * 16).toString(16); return s; }
+  function friendByName(n) { n = String(n).toLowerCase(); for (var i = 0; i < friends.length; i++) if (friends[i].name.toLowerCase() === n) return friends[i]; return null; }
+  function loadFriends() {
+    friends = [];
+    try {
+      var all = JSON.parse(lsGet('mm_friends') || '{}'), l = all[ACCT.name.toLowerCase()];
+      if (Array.isArray(l)) l.forEach(function (f) {
+        if (f && validName(f.name) && friends.length < 30 && !friendByName(f.name)) friends.push({ name: f.name, uid: typeof f.uid === 'string' ? f.uid.slice(0, 32) : null, st: null, ts: 0, warn: false, busy: false, note: '', noteTs: 0 });
+      });
+    } catch (e) {}
+  }
+  function saveFriends() {
+    if (!ACCT) return;
+    try { var all = JSON.parse(lsGet('mm_friends') || '{}'); all[ACCT.name.toLowerCase()] = friends.map(function (f) { return { name: f.name, uid: f.uid }; }); lsSet('mm_friends', JSON.stringify(all)); } catch (e) {}
+  }
+  (function () {
+    try { var a = JSON.parse(lsGet('mm_acct') || 'null'); if (a && validName(a.name) && typeof a.uid === 'string') ACCT = { name: a.name, uid: a.uid.slice(0, 32) }; } catch (e) {}
+    if (ACCT) loadFriends();
+  })();
+  function signIn(name) {                          // claim a name, then reload so the game comes back online under it
+    if (!validName(name)) return false;
+    var uid = (ACCT && ACCT.uid) || newUid();
+    lsSet('mm_acct', JSON.stringify({ name: name, uid: uid }));
+    try { sessionStorage.setItem('mm_tab', 'friends'); } catch (e) {}
+    location.reload();
+    return true;
+  }
+  function signOut() {
+    try { localStorage.removeItem('mm_acct'); } catch (e) {}
+    try { sessionStorage.setItem('mm_tab', 'friends'); } catch (e) {}
+    location.reload();
+  }
+  function ctlSend(friendName, msg, cb) {          // one short-lived direct connection to a friend: send one message, get one answer, close
+    if (!pj || !pj.open || !ACCT) { cb('offline'); return; }
+    var id = idOfName(friendName), key = ++ctlSeq, done = false, c = null, timer = null;
+    function finish(err, reply) { if (done) return; done = true; clearTimeout(timer); delete ctlPending[key]; try { if (c) c.close(); } catch (e) {} cb(err, reply); }
+    timer = setTimeout(function () { finish('offline'); }, 7000);
+    ctlPending[key] = { id: id, fail: function () { finish('offline'); } };
+    try { c = pj.peer.connect(id, { serialization: 'json', reliable: true, metadata: { k: 'ctl' } }); } catch (e) { finish('offline'); return; }
+    c.on('open', function () { try { c.send(msg); } catch (e) { finish('offline'); } });
+    c.on('data', function (m) { finish(null, m); });
+    c.on('error', function () { finish('offline'); });
+    c.on('close', function () { finish('offline'); });
+  }
+  function ctlFail(id) {                           // the server says nobody is signed in with that id
+    var hit = false;
+    for (var k in ctlPending) if (ctlPending[k].id === id) { hit = true; ctlPending[k].fail(); }
+    return hit;
+  }
+  function localStatus() { return { p: room ? room.peers().length : 1, m: desiredMap(), g: rules().mode, s: menuOpen ? 'menu' : 'game' }; }
+  function ctlIncoming(c) {                        // someone opened a control connection to us: answer status requests, collect invites
+    c.on('data', function (m) {
+      if (!m || typeof m !== 'object' || !ACCT || String(c.peer).indexOf('mmu-') !== 0) return;
+      var from = String(m.name || '');
+      if (!validName(from) || idOfName(from) !== c.peer) return;              // the name has to match the id they really connect from
+      var uid = typeof m.uid === 'string' ? m.uid.slice(0, 32) : '', f = friendByName(from);
+      if (f && uid) { if (!f.uid) { f.uid = uid; saveFriends(); } else if (f.uid !== uid) f.warn = true; }
+      if (m.t === 'st') { try { c.send({ t: 'st-r', name: ACCT.name, uid: ACCT.uid, st: localStatus() }); } catch (e) {} }
+      else if (m.t === 'inv' && pjValidId(m.room)) { addInvite(from, m.room, !!f, !!(f && f.warn)); try { c.send({ t: 'inv-r', ok: 1 }); } catch (e) {} }
+    });
+  }
+  function addInvite(name, roomId, isFriend, warn) {
+    for (var i = invites.length - 1; i >= 0; i--) if (invites[i].name.toLowerCase() === name.toLowerCase()) invites.splice(i, 1);
+    invites.unshift({ name: name, room: roomId, friend: isFriend, warn: warn, seen: false, t: Date.now() });
+    if (invites.length > 6) invites.length = 6;
+    sfx('heal'); renderFriends();
+  }
+  function pollFriend(f) {                         // is this friend online, and what are they doing?
+    if (f.busy) return;
+    f.busy = true; renderFriends();
+    ctlSend(f.name, { t: 'st', name: ACCT.name, uid: ACCT.uid }, function (err, r) {
+      f.busy = false; f.ts = Date.now();
+      if (err || !r || r.t !== 'st-r' || !r.st || String(r.name || '').toLowerCase() !== f.name.toLowerCase()) f.st = null;
+      else {
+        f.st = { p: Math.max(1, num(r.st.p, 1) | 0), m: num(r.st.m, 0) | 0, g: num(r.st.g, 0) | 0, s: r.st.s === 'menu' ? 'menu' : 'game' };
+        var uid = typeof r.uid === 'string' ? r.uid.slice(0, 32) : '';
+        if (uid) { if (!f.uid) { f.uid = uid; saveFriends(); } else if (f.uid !== uid) f.warn = true; }
+      }
+      renderFriends();
+    });
+  }
+  function pollFriends() {
+    if (!ACCT || !pj || !pj.open) return;           // not online yet: the poll happens as soon as we are
+    lastPoll = Date.now();
+    friends.forEach(function (f, i) { setTimeout(function () { pollFriend(f); }, i * 250); });
+  }
+  function inviteFriend(f) {
+    if (!pj || !pj.open || !ACCT) return;
+    f.note = 'Sending…'; f.noteTs = Date.now(); renderFriends();
+    ctlSend(f.name, { t: 'inv', name: ACCT.name, uid: ACCT.uid, room: pj.id }, function (err, r) {
+      f.note = (!err && r && r.t === 'inv-r') ? 'Invite sent' : "Couldn't reach " + f.name; f.noteTs = Date.now(); renderFriends();
+      setTimeout(renderFriends, 6200);
+    });
+  }
+  function joinFriend(f) { netNote = 'joining ' + f.name + '…'; pjJoin(idOfName(f.name)); pjChanged(); }
+  function acceptInvite(inv) {
+    var i = invites.indexOf(inv); if (i >= 0) invites.splice(i, 1);
+    netNote = 'joining ' + inv.name + '…'; pjJoin(inv.room); pjChanged(); renderFriends();
+    if (menuOpen && window.toggleMenuFromPad) window.toggleMenuFromPad();       // back to the game
+  }
+  function addFriend(name) {                       // returns an error message, or '' when added
+    name = String(name || '').trim();
+    if (!ACCT) return 'Sign in first.';
+    if (!validName(name)) return 'Names are 3 to 16 letters, numbers, _ or -.';
+    if (name.toLowerCase() === ACCT.name.toLowerCase()) return "That's you.";
+    if (friendByName(name)) return name + ' is already a friend.';
+    if (friends.length >= 30) return 'Your friends list is full (30).';
+    var f = { name: name, uid: null, st: null, ts: 0, warn: false, busy: false, note: '', noteTs: 0 };
+    friends.push(f); saveFriends(); renderFriends(); pollFriend(f);
+    return '';
+  }
+  function removeFriend(f) { var i = friends.indexOf(f); if (i >= 0) { friends.splice(i, 1); saveFriends(); renderFriends(); } }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function stText(f) {
+    if (!f.st) return f.busy ? 'checking…' : (f.ts ? 'Offline' : '…');
+    var parts = ['Online', f.st.s === 'menu' ? 'in the menu' : 'playing'];
+    if (f.st.p > 1) parts.push(f.st.p + ' players');
+    return parts.join(' · ');
+  }
+  function btn(label, key, fn, off, cls) { var b = el('button', cls || '', label); b.type = 'button'; b.setAttribute('data-fk', key); b.disabled = !!off; b.addEventListener('click', fn); return b; }
+  function fillFriendList(host, compact) {
+    while (host.firstChild) host.removeChild(host.firstChild);
+    if (!friends.length) { host.appendChild(el('p', 'fempty', 'No friends yet. Add one by name below.')); return; }
+    friends.forEach(function (f) {
+      var row = el('div', 'frow'), live = Date.now() - f.noteTs < 6000 && f.note;
+      row.appendChild(el('span', 'sdot ' + (f.st ? 'on' : f.busy ? 'busy' : 'off')));
+      var nm = el('span', 'fname', f.name + (f.warn ? '  ⚠' : '')); if (f.warn) nm.title = 'A different person is using this name than the one you met before.'; row.appendChild(nm);
+      row.appendChild(el('span', 'fst', live ? f.note : stText(f)));
+      row.appendChild(btn('Invite', 'inv:' + f.name, function () { inviteFriend(f); }, !f.st));
+      if (!compact) {
+        row.appendChild(btn('Join', 'join:' + f.name, function () { joinFriend(f); }, !f.st));
+        row.appendChild(btn('✕', 'rm:' + f.name, function () { removeFriend(f); }, false, 'x')).title = 'Remove friend';
+      }
+      host.appendChild(row);
+    });
+  }
+  function fillInviteList(host) {
+    while (host.firstChild) host.removeChild(host.firstChild);
+    var now = Date.now(); invites = invites.filter(function (v) { return now - v.t < 300000; });
+    if (!invites.length) { host.appendChild(el('p', 'fempty', 'No invites right now.')); return; }
+    invites.forEach(function (v) {
+      var row = el('div', 'frow');
+      row.appendChild(el('span', 'fname', v.name + (v.warn ? '  ⚠' : '') + ' invited you'));
+      row.appendChild(el('span', 'fst', v.friend ? '' : '(not in your friends)'));
+      row.appendChild(btn('Join', 'ij:' + v.name, function () { acceptInvite(v); }, false, 'big'));
+      if (!v.friend) row.appendChild(btn('Add friend', 'ia:' + v.name, function () { addFriend(v.name); v.friend = true; renderFriends(); }));
+      row.appendChild(btn('Dismiss', 'id:' + v.name, function () { var i = invites.indexOf(v); if (i >= 0) invites.splice(i, 1); renderFriends(); }));
+      host.appendChild(row);
+    });
+  }
+  function renderFriends() {                       // redraw every friends list; the controller focus stays on the same button
+    var fl = document.getElementById('friendList'); if (!fl) return;
+    var ae = document.querySelector('.padfocus'), key = ae && ae.getAttribute('data-fk');
+    fillFriendList(fl, false); fillInviteList(document.getElementById('inviteList'));
+    var pf = document.getElementById('panelFriends'); if (pf) { if (ACCT) fillFriendList(pf, true); else { while (pf.firstChild) pf.removeChild(pf.firstChild); pf.appendChild(el('p', 'fempty', 'Sign in (Menu, Friends tab) to invite friends without codes.')); } }
+    var out = document.getElementById('acctOut'), inn = document.getElementById('acctIn'), who = document.getElementById('acctWho'), note = document.getElementById('acctNote');
+    var inClaude = !!(window.claude && claude.use);
+    if (out) out.style.display = ACCT ? 'none' : ''; if (inn) inn.style.display = ACCT ? '' : 'none';
+    if (who && ACCT) who.textContent = 'Signed in as ' + ACCT.name + (acctBlocked ? ' · name in use elsewhere, playing as a guest' : (pj && pj.open && pj.id === acctId()) ? ' · online' : ' · connecting…');
+    if (note) note.textContent = inClaude ? 'Friends need the hosted version of the game (not inside Claude).' : acctNote;
+    var tb = document.getElementById('tabbtn-friends'); if (tb) { var n = invites.filter(function (v) { return !v.seen; }).length; tb.textContent = n ? 'Friends (' + n + ')' : 'Friends'; }
+    if (key) { var again = document.querySelector('[data-fk="' + key.replace(/"/g, '') + '"]'); if (again) { again.classList.add('padfocus'); try { again.focus({ preventScroll: true }); } catch (e) {} } }
+  }
+  pjHooks.push(function () { renderFriends(); if (pj && pj.open && ACCT && !lastPoll) pollFriends(); });
   // ---------- end PeerJS ----------
 
   function colorFor(id) {
@@ -2046,7 +2280,7 @@
       return netNote ? 'Status: ' + netNote : 'Ready. Waiting for a friend to enter your code.';
     }
     function refresh() {
-      var code = pj ? toCode(pj.id) : '';
+      var code = pj ? ((ACCT && pj.id === acctId()) ? '@' + ACCT.name : toCode(pj.id)) : '';
       linkEl.value = code; mCode.value = code;
       mGet.style.display = pj ? 'none' : '';
       statusEl.textContent = (pj || inClaude) ? statusText() : (netNote ? 'Status: ' + netNote : 'Starting…');
@@ -2073,7 +2307,7 @@
     }
     function doJoin(input, say) {
       var id = parseCode(input.value);
-      if (!id) { say("That code doesn't look right. It has 6 letters and numbers."); return; }
+      if (!id) { say("That doesn't look right. Use a 6-character code or @name."); return; }
       if (pj && id === pj.id) { say("That's your own code."); return; }
       say('Joining…'); pjJoin(id); input.value = '';
     }
@@ -2088,6 +2322,149 @@
     var j = null;                                      // opened from an invite link: join straight away
     try { j = new URLSearchParams(location.search).get('join'); } catch (e) {}
     if (j && pjValidId(j) && !inClaude) pjStart(j);
+    else if (ACCT && !inClaude) pjStart(null);       // signed in: come online so friends can reach us
+  })();
+  (function () {                                  // menu tabs, sign-in / friends wiring, invite pop-up and controller navigation
+    var $ = function (id) { return document.getElementById(id); };
+    var TABS = ['play', 'friends', 'help'], curTab = 'play';
+    function stop(e) { e.stopPropagation(); }       // typing in a box must not move the player
+    ['acctName', 'friendName'].forEach(function (id) { var e = $(id); if (e) e.addEventListener('keydown', stop); });
+    function showTab(n, focusFirst) {
+      curTab = n;
+      TABS.forEach(function (t) { $('tab-' + t).className = 'tab' + (t === n ? ' on' : ''); $('tabbtn-' + t).className = 'tabbtn' + (t === n ? ' cur' : ''); });
+      try { sessionStorage.setItem('mm_tab', n); } catch (e) {}
+      if (n === 'friends') { renderFriends(); if (Date.now() - lastPoll > 4000) pollFriends(); }
+      if (focusFirst && window.padFocusFirst) window.padFocusFirst();
+    }
+    TABS.forEach(function (t) { $('tabbtn-' + t).addEventListener('click', function () { showTab(t); }); });
+    var st0 = null; try { st0 = sessionStorage.getItem('mm_tab'); } catch (e) {}
+    if (st0 && TABS.indexOf(st0) >= 0) showTab(st0);
+
+    // ---- account ----
+    var inClaude = !!(window.claude && claude.use);
+    function setNote(t) { acctNote = t; renderFriends(); }
+    $('acctSignIn').addEventListener('click', function () {
+      if (inClaude) { setNote('Friends need the hosted version of the game (not inside Claude).'); return; }
+      var n = $('acctName').value.trim();
+      if (!validName(n)) { setNote('Names are 3 to 16 letters, numbers, _ or -.'); return; }
+      setNote('Signing in…'); signIn(n);
+    });
+    $('acctName').addEventListener('keydown', function (e) { if (e.code === 'Enter') $('acctSignIn').click(); });
+    $('acctGuest').addEventListener('click', function () {
+      if (inClaude) { setNote('Friends need the hosted version of the game (not inside Claude).'); return; }
+      setNote('Signing in…'); signIn('Mage' + (1000 + Math.floor(Math.random() * 9000)));
+    });
+    $('acctSignOut').addEventListener('click', function () { signOut(); });
+    $('friendAdd').addEventListener('click', function () { var e = addFriend($('friendName').value); if (!e) $('friendName').value = ''; setNote(e); });
+    $('friendName').addEventListener('keydown', function (e) { if (e.code === 'Enter') $('friendAdd').click(); });
+    $('friendRefresh').addEventListener('click', function () { pollFriends(); });
+
+    // ---- invite pop-up while playing ----
+    var toast = $('invToast');
+    function updateToast() {
+      var resEl = $('result'), blocked = menuOpen || (resEl && resEl.style.display === 'flex'), inv = null;
+      for (var i = 0; i < invites.length; i++) if (!invites[i].seen) { inv = invites[i]; break; }
+      if (!inv || blocked) { toast.style.display = 'none'; toast._inv = null; return; }
+      toast._inv = inv; toast.style.display = 'flex';
+      $('invToastTxt').textContent = inv.name + (inv.warn ? ' ⚠' : '') + ' invited you to play';
+    }
+    $('invToastJoin').addEventListener('click', function () { if (toast._inv) acceptInvite(toast._inv); this.blur(); updateToast(); });
+    $('invToastNo').addEventListener('click', function () { if (toast._inv) toast._inv.seen = true; this.blur(); updateToast(); renderFriends(); });
+    setInterval(function () {
+      updateToast();
+      if (ACCT && pj && pj.open && (Date.now() - lastPoll > 20000) && ((menuOpen && curTab === 'friends') || $('invitePanel').style.display === 'block')) pollFriends();
+    }, 500);
+    pjHooks.push(updateToast);
+    $('inviteBtn').addEventListener('click', function () { if (ACCT) { renderFriends(); if (Date.now() - lastPoll > 4000) pollFriends(); } });
+    renderFriends();
+
+    // ---- controller navigation for the menu and the result screen ----
+    // D-pad or left stick moves between controls, A presses a button (on a dropdown it picks the next choice, left / right change it),
+    // B resumes, LB / RB switch tabs. The game itself ignores the controller while a menu is open.
+    var prev = {}, hold = {}, lastRoot = null;
+    function rootEl() {
+      var r = $('result'); if (r && r.style.display === 'flex') return r;
+      var m = $('menu'); return (menuOpen && m && m.style.display !== 'none') ? m : null;
+    }
+    function vis(e) { return !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length); }
+    function items(rt) {
+      var out = [], q = rt.querySelectorAll('button, select, input');
+      for (var i = 0; i < q.length; i++) { var e = q[i]; if (e.disabled || !vis(e) || (e.tagName === 'INPUT' && e.readOnly)) continue; out.push(e); }
+      return out;
+    }
+    function clearFocus() { var l = document.querySelectorAll('.padfocus'); for (var i = 0; i < l.length; i++) l[i].classList.remove('padfocus'); }
+    function focusEl(e) {
+      clearFocus(); e.classList.add('padfocus');
+      try { e.focus({ preventScroll: true }); } catch (x) {}
+      try { e.scrollIntoView({ block: 'nearest' }); } catch (x) {}
+    }
+    function current(rt) { var e = document.querySelector('.padfocus'); return (e && rt.contains(e) && vis(e) && !e.disabled) ? e : null; }
+    window.padFocusFirst = function () {
+      var rt = rootEl(); if (!rt) return;
+      var first = rt.id === 'result' ? $('resAgain') : (curTab === 'play' ? $('menuPlay') : null);
+      var l = items(rt); if (!first || !vis(first)) first = l.filter(function (e) { return !e.classList.contains('tabbtn'); })[0] || l[0];
+      if (first) focusEl(first);
+    };
+    function nextTo(cur, list, dir) {
+      var r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, best = null, bs = 1e12;
+      list.forEach(function (e) {
+        if (e === cur) return;
+        var b = e.getBoundingClientRect(), dx = b.left + b.width / 2 - cx, dy = b.top + b.height / 2 - cy;
+        if (dir === 0 ? dy > -4 : dir === 1 ? dy < 4 : dir === 2 ? dx > -4 : dx < 4) return;
+        var main = dir < 2 ? Math.abs(dy) : Math.abs(dx), cross = dir < 2 ? Math.abs(dx) : Math.abs(dy);
+        if (dir >= 2 && cross > Math.max(r.height, b.height) * 0.8) return;               // left / right stay on the same row
+        var sc = main + cross * 2; if (sc < bs) { bs = sc; best = e; }
+      });
+      return best;
+    }
+    function cycle(e, d) {                           // dropdown: pick the next / previous choice; number box: step it
+      if (e.tagName === 'SELECT') {
+        var n = e.options.length; if (!n) return;
+        e.selectedIndex = (e.selectedIndex + d + n) % n;
+        e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true }));
+      } else if (e.tagName === 'INPUT' && e.type === 'number') {
+        var v = e.value | 0, step = Math.max(1, Math.round(Math.abs(v) * 0.1)), lo = e.min !== '' ? +e.min : -1e9, hi = e.max !== '' ? +e.max : 1e9;
+        e.value = String(Math.max(lo, Math.min(hi, v + d * step))); e.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+    function pressed(b, i) { return !!(b[i] && (b[i].pressed || b[i].value > 0.5)); }
+    function edge(k, down, dt, repeat) {
+      if (!down) { prev[k] = false; hold[k] = 0; return false; }
+      if (!prev[k]) { prev[k] = true; hold[k] = 0; return true; }
+      if (!repeat) return false;
+      hold[k] += dt; if (hold[k] > 0.4) { hold[k] -= 0.11; return true; }
+      return false;
+    }
+    window.addEventListener('mousemove', clearFocus);
+    window.padMenuNav = function (pad, dt) {
+      var rt = rootEl();
+      if (rt !== lastRoot) { lastRoot = rt; clearFocus(); prev = {}; hold = {}; if (rt) window.padFocusFirst(); }
+      if (!rt || !pad) return;
+      var b = pad.buttons, ax = pad.axes, cur = current(rt), list = items(rt);
+      var typing = cur && cur.tagName === 'INPUT' && cur.type !== 'number' && document.activeElement === cur;
+      var dirs = [pressed(b, 12) || (ax[1] || 0) < -0.55, pressed(b, 13) || (ax[1] || 0) > 0.55, pressed(b, 14) || (ax[0] || 0) < -0.55, pressed(b, 15) || (ax[0] || 0) > 0.55];
+      for (var d = 0; d < 4; d++) {
+        if (!edge('d' + d, dirs[d], dt, true)) continue;
+        if (!cur) { window.padFocusFirst(); cur = current(rt); continue; }
+        var nx = nextTo(cur, list, d);
+        if (nx) { focusEl(nx); cur = nx; }
+        else if (d >= 2 && (cur.tagName === 'SELECT' || (cur.tagName === 'INPUT' && cur.type === 'number'))) cycle(cur, d === 3 ? 1 : -1);
+      }
+      if (edge('a', pressed(b, 0), dt, false) && cur) {
+        if (cur.tagName === 'SELECT') cycle(cur, 1);
+        else if (cur.tagName === 'INPUT') cur.focus();
+        else cur.click();
+      }
+      if (edge('b', pressed(b, 1), dt, false)) {
+        if (typing) { cur.blur(); }
+        else if (rt.id === 'result') $('resMenu').click();
+        else if (window.toggleMenuFromPad) window.toggleMenuFromPad();
+      }
+      if (rt.id === 'menu') {
+        if (edge('lb', pressed(b, 4), dt, false)) showTab(TABS[(TABS.indexOf(curTab) + 2) % 3], true);
+        if (edge('rb', pressed(b, 5), dt, false)) showTab(TABS[(TABS.indexOf(curTab) + 1) % 3], true);
+      }
+    };
   })();
   var menuOpen = true, hadLock = false, prevStart = false;
   (function () {                                  // main menu: opens at the start, on Esc / P / controller Start, and when the mouse is released
@@ -2616,6 +2993,7 @@
     if (startNow && !prevStart && window.toggleMenuFromPad) window.toggleMenuFromPad();
     prevStart = startNow;
     if (menuOpen) { mx = 0; mz = 0; lookX = 0; lookY = 0; jump = false; sprint = false; shoot = false; abUse = false; }
+    if (window.padMenuNav) window.padMenuNav(pad, dt);        // the controller drives the menu / result screen while one is open
     if (freezeT > 0) {                                // frozen: no moving, jumping or abilities (you can still look and shoot)
       freezeT -= dt; mx = 0; mz = 0; jump = false; sprint = false; abUse = false; mvx = 0; mvz = 0;
       if (freezeT <= 0) showHp();
