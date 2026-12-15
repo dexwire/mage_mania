@@ -275,7 +275,7 @@
     <p><b>Keyboard:</b> WASD move · arrows look · Space jump · Shift sprint · F or click fire · E ability · Tab scoreboard · Esc or P menu · M sound</p>
     <p><b>Touch (phones):</b> left stick moves · drag the right side to look · big button fires · ring button is your movement ability · Jump / Sprint buttons · Scores shows the board. The ring around the fire and ability buttons fills as they recharge (for the jetpack it is the fuel, for extra jump it is your air jumps).</p>
     <p><b>Controller:</b> sticks move and look · A jump · RT fire · LT ability · stick click or bumper sprint · Start menu. <b>In the menu:</b> D-pad or left stick moves, A presses a button (on a dropdown it picks the next choice, and left / right change it), B resumes, LB / RB switch tabs.</p>
-    <p>Colours: <b>Fire</b> knockback and +30% damage · <b>Ice</b> freezes · <b>Poison</b> damage over time · <b>Void</b> nullifies the target's movement ability and sprint for 3 s (another void hit resets the timer; bots are slowed).</p>
+    <p>Colours: <b>Fire</b> knockback and +30% damage · <b>Ice</b> freezes · <b>Poison</b> damage over time · <b>Void</b> nullifies the target's movement ability and sprint for 2 s (another void hit resets the timer; bots are slowed).</p>
     <p>Dash goes the way you are moving, and you aim it up or down with where you look (dash backwards while looking down and you go back and up). <b>Jetpack:</b> hold the ability button to climb (limited fuel, refills on the ground). Heal crosses cure poison. Brown chests give a random weapon, colour, ability and form. Everyone starts as a Penguin with Freeze, Lob and Dash; each time you go down you get a new loadout, and the further behind the leader you are, the better it is.</p>
     </div>
   </div>
@@ -1592,7 +1592,7 @@
     { name: 'Green', hex: 0x4dff88 },
     { name: 'Void', hex: 0xb04dff }
   ];
-  var COLOR_DMG = [1.3, 1, 1, 1];        // fire hits 30% harder; void nullifies movement ability + sprint for 3 s
+  var COLOR_DMG = [1.3, 1, 1, 1];        // fire hits 30% harder; void nullifies movement ability + sprint for 2 s
   var colorIdx = 1;                      // starts on Freeze (blue)
   function paletteColor(i) {            // index comes off the wire: never trust it
     var e = COLORS[(i | 0)];
@@ -1624,7 +1624,7 @@
     { label: 'Fire', sub: 'Knockback, +30% dmg', icon: 'fire', css: '#ff6a3d' },
     { label: 'Ice', sub: 'Freezes 0.86s', icon: 'ice', css: '#4d9bff' },
     { label: 'Poison', sub: 'Damage over time', icon: 'poison', css: '#4dff88' },
-    { label: 'Void', sub: 'No sprint or ability 3s', icon: 'void', css: '#b04dff' }
+    { label: 'Void', sub: 'No sprint or ability 2s', icon: 'void', css: '#b04dff' }
   ];
   var kit = { F: document.getElementById('kF'), W: document.getElementById('kW'), E: document.getElementById('kE'), A: document.getElementById('kA') };
   function kset(card, icon, label, css) {
@@ -1635,7 +1635,7 @@
   function ktxt(card, s) { var el = card.querySelector('span'); if (el._t !== s) { el._t = s; el.textContent = s; } }
 
   // Abilities (LT / E to use; chests and respawns change which one you have)
-  var ability = 1, abilityCd = 0, prevAbUse = false, dashT = 0, jumpsLeft = 2, inMX = 0, inMZ = 0;
+  var slowFall = false, ability = 1, abilityCd = 0, prevAbUse = false, dashT = 0, jumpsLeft = 2, inMX = 0, inMZ = 0;
   var dashDir = new THREE.Vector3();
   var ABILITIES = [
     { name: 'Extra jump', cd: 0.25 },
@@ -1666,7 +1666,7 @@
       } else dashDir.set(fx, fy, fz);                                                    // standing still: straight where you're looking
       dashT = 0.2; sfx('dash'); abilityFxNet(1, pos.x, pos.y - EYE, pos.z, dashDir.x, dashDir.y, dashDir.z);
     } else {                             // teleport 15m straight up, then fall
-      abilityFxNet(2, pos.x, pos.y - EYE, pos.z, 0, 0, 0); pos.y += 15; velY = 0; onGround = false; sfx('tele'); abilityFx(2, pos.x, pos.y - EYE, pos.z, 0, 0, 0);
+      abilityFxNet(2, pos.x, pos.y - EYE, pos.z, 0, 0, 0); pos.y += 15; velY = 0; onGround = false; slowFall = true; sfx('tele'); abilityFx(2, pos.x, pos.y - EYE, pos.z, 0, 0, 0);
     }
     abilityCd = ABILITIES[ability].cd;
     showAbility();
@@ -1674,12 +1674,12 @@
   showAbility();
   // Lob: slow, high arc, short cooldown. Rocket: fast, nearly flat, ~3x the range, long cooldown.
   var WEAPONS = [
-    { name: 'Bomb', speed: 13.8, lift: 9, g: 20, cd: 0.35, w: 0 },
+    { name: 'Bomb', speed: 13.8, lift: 9, g: 20, cd: 0.5, w: 0 },
     { name: 'Rocket', speed: 26, lift: 2, g: 4, cd: 0.81, w: 1, color: 0xff6a3d },
     { name: 'Ring', cd: 1.19, w: 2, color: 0x5ad1ff },  // expanding quarter-ring, short range
     { name: 'Orb', speed: 10.9, lift: 1.5, g: 2, cd: 3.74, w: 3, color: 0xffffff }   // big slow orb: huge damage and splash, longest cooldown
   ];
-  var RING_DMG = 30;                                   // ring waves: modest damage, short range, quick recharge
+  var RING_DMG = 40;                                   // ring waves: modest damage, short range, quick recharge
   var rocketGeo = new THREE.BoxGeometry(0.2, 0.2, 0.9);
   // ---- Projectile collisions: ground, blocks, other players, and you (never the shooter) ----
   function hitAt(x, y, z, owner, gr) {
@@ -2172,7 +2172,7 @@
   var POISON_MAX_STACKS = 10;
   function statusBot(b, ci, dx, dz) {
     if (!b.alive) return;
-    if (ci === 3) { b.nul = 3; floatText('NULLIFIED', b.x, b.y + b.h + 1.3, b.z, '#d9a6ff'); }   // void: nullified for 3 s (b.nul is that timer; bots are 40% slower meanwhile; another void hit resets it)
+    if (ci === 3) { b.nul = 2; floatText('NULLIFIED', b.x, b.y + b.h + 1.3, b.z, '#d9a6ff'); }   // void: nullified for 2 s (b.nul is that timer; bots are 40% slower meanwhile; another void hit resets it)
     if (ci !== 2) { b.poison = 0; b.stacks = 0; }   // a hit of any other colour cures the poison
     if (ci === 1) b.freeze = 0.86;
     else if (ci === 2) { if (b.poison <= 0) { b.tick = 1; b.stacks = 0; } b.poison = Infinity; b.stacks = Math.min(POISON_MAX_STACKS, b.stacks + 1); showBot(); }
@@ -2760,7 +2760,7 @@
     return l[Math.floor(Math.random() * l.length)];
   }
   function statusMe(ci, dx, dz, src) {
-    if (ci === 3) { nullT = 3; dashT = 0; sfx('freeze'); showHp(); }       // void: no movement ability or sprint for 3 s (another void hit resets the timer)
+    if (ci === 3) { nullT = 2; dashT = 0; sfx('freeze'); showHp(); }       // void: no movement ability or sprint for 3 s (another void hit resets the timer)
     if (ci !== 2) { poisonT = 0; poisonStacks = 0; }  // a hit of any other colour cures the poison
     if (ci === 1) { freezeT = 0.86; mvx = 0; mvz = 0; dashT = 0; sfx('freeze'); }
     else if (ci === 2) {
@@ -3220,12 +3220,13 @@
       } else if (onGround) jetFuel = Math.min(JET_MAX, jetFuel + JET_REGEN * dt);
     }
     velY -= 20 * dt;
-    pos.y += velY * dt;
+    if (kbActive || jetOn || dashT > 0) slowFall = false;
+    pos.y += velY * dt * (slowFall && velY < 0 ? 0.5 : 1);     // teleport: you drift down at half the usual fall speed
     if (!FLOOR && pos.y - EYE < -30) { velY = 0; damagePlayer(1e6, false, null, 'void'); }   // fell off the island: knocked out (credit goes to whoever hit you last)
     if (pos.y > EYE + groundH + 0.05) onGround = false;   // walked off a ledge: you're airborne
     if (pos.y <= EYE + groundH) {
-      if (!onGround && velY < -4) { landDip = Math.min(0.2, -velY * 0.014); sfx('thud'); }   // knees bend on hard landings
-      pos.y = EYE + groundH; velY = 0; onGround = true; jumpsLeft = 2; kbActive = false;
+      if (!onGround && velY < -4) { landDip = Math.min(0.2, -velY * (slowFall ? 0.007 : 0.014)); sfx('thud'); }   // knees bend on hard landings
+      pos.y = EYE + groundH; velY = 0; onGround = true; jumpsLeft = 2; kbActive = false; slowFall = false;
     }
 
     fireCooldown -= dt;
