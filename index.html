@@ -740,10 +740,10 @@
     for (var i = 0; i < bots.length; i++) {
       var b = bots[i];
       if (!b.cfg) b.cfg = { max: b.max, speed: b.speed, walkRate: b.walkRate, rad: b.rad, h: b.h, R: b.R, barScale: b.barScale, barY: b.barY, tint: b.tint, build: b.cfgBuild, name: b.name };
-      var c = on ? { max: 180, speed: 4.5, walkRate: 8, rad: 0.65, h: 1.8, R: 0.42, barScale: 0.95, tint: 0x3f8f3a, build: buildTrex, name: 'T-Rex' } : b.cfg;
+      var c = on ? { max: 170, speed: 4.5, walkRate: 8, rad: 0.59, h: 1.84, R: 0.41, barScale: 0.95, tint: 0x3f8f3a, build: buildTrex, name: 'T-Rex' } : b.cfg;
       b.max = c.max; b.hp = c.max; b.speed = c.speed; b.walkRate = c.walkRate; b.rad = c.rad; b.h = c.h; b.R = c.R; b.barScale = c.barScale; b.barY = c.h + 0.45; b.tint = c.tint; b.name = c.name;
       while (b.model.children.length) b.model.remove(b.model.children[0]);
-      b.tintMat = lam(c.tint, 0.15); b.anim = c.build(b); b.bar.scale.setScalar(c.barScale);
+      b.tintMat = lam(c.tint, 0.15); b.anim = c.build(b); fitModel(b.model, c.name, c.h); b.bar.scale.setScalar(c.barScale);
     }
     showBot();
   }
@@ -1357,13 +1357,15 @@
   }
 
   // Remote avatars
+  var MODEL_H = { 'Jack': 1.85, 'T-Rex': 1.8 };     // height the Jack / T-Rex models were drawn at; they are scaled to the hitbox height
+  function fitModel(m, name, h) { m.scale.setScalar(MODEL_H[name] ? h / MODEL_H[name] : 1); }
   var avatars = {};
   function makeAvatar(peerId, type) {              // same models as the bots, tinted half-way toward this peer's colour
     var C = CLASSES[type], g = new THREE.Group(), a = { type: type, model: new THREE.Group(), walk: 0, amp: 0, rad: C.rad, h: C.h };
     g.add(a.model);
     a.baseTint = new THREE.Color(C.tint).lerp(colorFor(peerId), 0.5).getHex(); a.curTint = a.baseTint;
     a.tintMat = lam(a.baseTint, 0.15);
-    a.anim = C.build(a);
+    a.anim = C.build(a); fitModel(a.model, C.name, C.h);
     g.userData = a;
     scene.add(g);
     a.bar = new THREE.Group();                       // health bar floating above them, always facing the camera
@@ -2095,7 +2097,7 @@
               freeze: 0, poison: 0, stacks: 0, nul: 0, tick: 0, airborne: false, vy: 0, kx: 0, kz: 0, stuck: 0, route: null, repath: 0, walking: false, walk: 0, amp: 0, last: '' };
     b.G = new THREE.Group(); b.model = new THREE.Group(); b.G.add(b.model);   // model rocks/bobs; G handles position + facing
     b.tintMat = lam(c.tint, 0.15);
-    b.anim = c.build(b); b.cfgBuild = c.build;
+    b.anim = c.build(b); fitModel(b.model, c.name, c.h); b.cfgBuild = c.build;
     b.bar = new THREE.Group();
     b.barFill = new THREE.Mesh(barFillGeo, new THREE.MeshBasicMaterial({ color: 0x4dff88 }));
     b.barFill.position.z = 0.01;
@@ -2110,8 +2112,8 @@
   makeBot({ name: 'Penguin', max: 200, speed: 3, walkRate: 9, rad: 0.65, h: 2.05, R: 0.45, barScale: 1, tint: 0x2b3050, path: BOT_PATH, spawn: [0, 2, 1], build: buildPenguin });
   makeBot({ name: 'Gnome', max: 120, speed: 5.5, walkRate: 15, rad: 0.5, h: 1.45, R: 0.35, barScale: 0.8, tint: 0x2f7a3a, path: BOT_PATH_REV, spawn: [-12, 2, 5], build: buildGnome });
   // Jack-in-the-box: in between on size, health and speed; it hops along the penguin's route.
-  makeBot({ name: 'Jack', max: 160, speed: 4, walkRate: 7, rad: 0.6, h: 1.85, R: 0.42, barScale: 0.9, tint: 0xe0a020, path: BOT_PATH, spawn: [15, 2, 2], build: buildJack });
-  makeBot({ name: 'T-Rex', max: 180, speed: 4.5, walkRate: 8, rad: 0.65, h: 1.8, R: 0.42, barScale: 0.95, tint: 0x3f8f3a, path: BOT_PATH_REV, spawn: [12, 2, 1], build: buildTrex });
+  makeBot({ name: 'Jack', max: 150, speed: 4, walkRate: 7, rad: 0.56, h: 1.68, R: 0.39, barScale: 0.9, tint: 0xe0a020, path: BOT_PATH, spawn: [15, 2, 2], build: buildJack });
+  makeBot({ name: 'T-Rex', max: 170, speed: 4.5, walkRate: 8, rad: 0.59, h: 1.84, R: 0.41, barScale: 0.95, tint: 0x3f8f3a, path: BOT_PATH_REV, spawn: [12, 2, 1], build: buildTrex });
   function showBot() {
     botEl.innerHTML = bots.map(function (b) {
       return '<b>' + b.name + ':</b> ' + (b.alive ? Math.max(0, Math.ceil(b.hp)) + '/' + b.max + ' HP' : 'down, respawning') + (b.last ? ' · last hit: ' + b.last : '');
@@ -2151,7 +2153,7 @@
     showBot();
   }
   // vs the 200 HP penguin: ring 100 (2 hits), bomb 50 (4 hits), rocket 67 (3 hits); bomb and rocket splash = 50% of a direct hit
-  // (the 120 HP gnome goes down in 3 bombs / 2 rockets / 2 rings; the 160 HP jack in 4 bombs / 3 rockets / 2 rings)
+  // (the 120 HP gnome goes down in 3 bombs / 2 rockets / 2 rings; the 150 HP jack in 3 bombs / 3 rockets / 2 rings)
   function applyShotDamage(s, hit, x, y, z) {
     var sr = s.sr;                                   // your own explosions hurt you too if you stand next to them
     var pdx = pos.x - x, pdy = pos.y - EYE + CLASSES[pc].h * 0.4 - y, pdz = pos.z - z;
@@ -2782,8 +2784,8 @@
   var CLASSES = [
     { name: 'Gnome',   max: 120, eye: 0.95, rad: 0.5,  R: 0.32, h: 1.45, stam: Infinity, regen: 0,   tint: 0x2f7a3a, css: '#4dbf6a', icon: 'gnome',   walkRate: 15, build: buildGnome },
     { name: 'Penguin', max: 200, eye: 1.6,  rad: 0.65, R: 0.45, h: 2.05, stam: 2,        regen: 0.5, tint: 0x2b3050, css: '#7f8fe0', icon: 'penguin', walkRate: 9,  build: buildPenguin },
-    { name: 'Jack',    max: 160, eye: 1.45, rad: 0.6,  R: 0.4,  h: 1.85, stam: 5,        regen: 1.5, tint: 0xe0a020, css: '#e0a020', icon: 'box',     walkRate: 7,  build: buildJack },
-    { name: 'T-Rex',   max: 170, eye: 1.4,  rad: 0.6,  R: 0.4,  h: 1.8,  stam: 4,        regen: 1.2, tint: 0x3f8f3a, css: '#5fbf4a', icon: 'trex',    walkRate: 8,  build: buildTrex }
+    { name: 'Jack',    max: 150, eye: 1.19, rad: 0.56, R: 0.37, h: 1.68, stam: 4,        regen: 1.2, tint: 0xe0a020, css: '#e0a020', icon: 'box',     walkRate: 7,  build: buildJack },
+    { name: 'T-Rex',   max: 170, eye: 1.36, rad: 0.59, R: 0.4,  h: 1.84, stam: 3,        regen: 1.0, tint: 0x3f8f3a, css: '#5fbf4a', icon: 'trex',    walkRate: 8,  build: buildTrex }
   ];
   var pc = 0, stamina = 0, exhausted = false;
   function setClass(i, initial) {                      // a new form keeps your health fraction (so a roll is never a free heal)
