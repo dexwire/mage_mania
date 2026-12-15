@@ -86,6 +86,30 @@
   #cpHud .cps { display: inline-block; padding: 5px 12px; border-radius: 8px; background: var(--hud-bg); border: 1px solid rgba(128,128,128,0.5); margin-bottom: 4px; }
   #cpHud .cpr { display: flex; gap: 6px; justify-content: center; }
   #cpHud .cpi { padding: 4px 10px; border-radius: 8px; background: var(--hud-bg); color: var(--hud-fg); border: 2px solid #888; min-width: 88px; }
+
+  /* ---- touch controls (phones / tablets) ---- */
+  #touch { position: fixed; inset: 0; z-index: 5; display: none; pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
+  body.touch #touch { display: block; }
+  body.touch #kit { transform: scale(0.72); transform-origin: bottom center; bottom: calc(env(safe-area-inset-bottom, 0px) + 4px); }
+  #tLook { position: absolute; right: 0; top: 0; width: 62%; height: 100%; pointer-events: auto; touch-action: none; }
+  .tb { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; color: #fff; display: flex; align-items: center; justify-content: center; text-align: center; flex-direction: column;
+        font: 700 11px/1.1 system-ui, -apple-system, sans-serif; background: rgba(20,24,40,0.45); border: 0; -webkit-tap-highlight-color: transparent; }
+  .tb.on { background: rgba(120,140,255,0.55); }
+  .tb svg.ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
+  .tb svg.ring circle { fill: none; stroke-width: 6; }
+  .tb svg.ring .bg { stroke: rgba(255,255,255,0.22); }
+  .tb svg.ring .fg { stroke: #7dffa0; stroke-linecap: round; stroke-dasharray: 289; stroke-dashoffset: 0; }
+  .tb.cd svg.ring .fg { stroke: #ffb347; }
+  .tb.off { opacity: 0.4; }
+  .tb .big { font-size: 22px; line-height: 1; margin-bottom: 2px; }
+  #tAtk { width: 104px; height: 104px; right: calc(env(safe-area-inset-right, 0px) + 22px); bottom: calc(env(safe-area-inset-bottom, 0px) + 40px); }
+  #tAbil { width: 82px; height: 82px; right: calc(env(safe-area-inset-right, 0px) + 136px); bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); }
+  #tJump { width: 62px; height: 62px; right: calc(env(safe-area-inset-right, 0px) + 40px); bottom: calc(env(safe-area-inset-bottom, 0px) + 160px); }
+  #tSprint { width: 58px; height: 58px; left: calc(env(safe-area-inset-left, 0px) + 168px); bottom: calc(env(safe-area-inset-bottom, 0px) + 150px); }
+  #tScores { width: 46px; height: 46px; right: calc(env(safe-area-inset-right, 0px) + 12px); top: 56px; font-size: 10px; }
+  #tStick { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 26px); bottom: calc(env(safe-area-inset-bottom, 0px) + 36px); width: 132px; height: 132px; border-radius: 50%; pointer-events: auto; touch-action: none;
+            background: rgba(20,24,40,0.35); border: 2px solid rgba(255,255,255,0.35); }
+  #tKnob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(255,255,255,0.55); pointer-events: none; }
   #loadoutMsg {
     position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 52px); z-index: 6; opacity: 0; transition: opacity 0.4s;
     font: 600 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--hud-fg); background: var(--hud-bg); text-align: center;
@@ -215,8 +239,11 @@
     <h2>Map</h2>
     <div class="row"><select id="mapSelect" aria-label="Map"><option value="0">Castle</option><option value="1">Sky islands</option></select></div>
     <h2>Game mode</h2>
-    <div class="row"><select id="gmMode" aria-label="Game mode"><option value="0">Free play (no goal)</option><option value="1">First to a score</option><option value="2">First to a kill streak</option><option value="3">First to player KOs</option><option value="4">Control points (Sky islands, T-Rex)</option><option value="5">Coin rush (Gnome, jump, missile, void)</option></select><input id="gmTarget" type="number" min="1" max="9999" step="1" aria-label="Target"></div>
+    <div class="row"><select id="gmMode" aria-label="Game mode"><option value="0">Free play (no goal)</option><option value="1">First to a score</option><option value="2">First to a kill streak</option><option value="3">First to player KOs</option><option value="4">Control points (Sky islands, T-Rex)</option><option value="5">Coin rush (Gnome, jump, missile, void)</option><option value="6">Practice (pick what you are)</option></select><input id="gmTarget" type="number" min="1" max="9999" step="1" aria-label="Target"></div>
     <p id="gmNote"></p>
+    <div id="pracRow" style="display:none"><h2>Practice loadout</h2>
+      <div class="row"><select id="pracForm" aria-label="Form"></select><select id="pracElem" aria-label="Element"></select></div>
+      <div class="row"><select id="pracWeap" aria-label="Weapon"></select><select id="pracAbil" aria-label="Movement ability"></select></div></div>
     <div class="row"><button id="menuSound" type="button">Sound: on</button></div>
     <h2>Scoreboard</h2>
     <table><thead><tr><th>Player</th><th>Form</th><th class="n">Kills</th></tr></thead><tbody id="menuScores"></tbody></table>
@@ -246,6 +273,7 @@
     <div class="tab" id="tab-help">
     <h2>Controls</h2>
     <p><b>Keyboard:</b> WASD move · arrows look · Space jump · Shift sprint · F or click fire · E ability · Tab scoreboard · Esc or P menu · M sound</p>
+    <p><b>Touch (phones):</b> left stick moves · drag the right side to look · big button fires · ring button is your movement ability · Jump / Sprint buttons · Scores shows the board. The ring around the fire and ability buttons fills as they recharge (for the jetpack it is the fuel, for extra jump it is your air jumps).</p>
     <p><b>Controller:</b> sticks move and look · A jump · RT fire · LT ability · stick click or bumper sprint · Start menu. <b>In the menu:</b> D-pad or left stick moves, A presses a button (on a dropdown it picks the next choice, and left / right change it), B resumes, LB / RB switch tabs.</p>
     <p>Colours: <b>Fire</b> knockback and +30% damage · <b>Ice</b> freezes · <b>Poison</b> damage over time · <b>Void</b> nullifies the target's movement ability and sprint for 3 s (another void hit resets the timer; bots are slowed).</p>
     <p>Dash goes the way you are moving, and you aim it up or down with where you look (dash backwards while looking down and you go back and up). <b>Jetpack:</b> hold the ability button to climb (limited fuel, refills on the ground). Heal crosses cure poison. Brown chests give a random weapon, colour, ability and form. Everyone starts as a Penguin with Freeze, Lob and Dash; each time you go down you get a new loadout, and the further behind the leader you are, the better it is.</p>
@@ -264,6 +292,16 @@
 
 <div id="hpbar"><div class="lag"></div><div class="fill"></div><div class="txt"></div></div>
 
+
+<div id="touch">
+  <div id="tLook"></div>
+  <div id="tStick"><div id="tKnob"></div></div>
+  <div class="tb" id="tSprint"><span class="big">»</span>Sprint</div>
+  <button class="tb" id="tScores" type="button">Scores</button>
+  <div class="tb" id="tJump"><span class="big">▲</span>Jump</div>
+  <div class="tb" id="tAbil"><svg class="ring" viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="46"></circle><circle class="fg" cx="50" cy="50" r="46"></circle></svg><span class="big" id="tAbilI">✦</span><span id="tAbilT"></span></div>
+  <div class="tb" id="tAtk"><svg class="ring" viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="46"></circle><circle class="fg" cx="50" cy="50" r="46"></circle></svg><span class="big" id="tAtkI">✹</span><span id="tAtkT"></span></div>
+</div>
 <div id="kit">
   <div class="kc" id="kF"><div class="ki"></div><div><small>FORM</small><b></b><span></span></div><i class="kb"><u></u></i></div>
   <div class="kc" id="kW"><div class="ki"></div><div><small>WEAPON</small><b></b><span></span></div><i class="kb"><u></u></i></div>
@@ -683,7 +721,7 @@
   function scoreOf(pk, bk, dt, bs) { return Math.max(0, pk * 100 + bs * 40 + bk * 25 - dt * 20); }
   var pKills = 0, bKills = 0, deaths = 0, streak = 0, bestStreak = 0;
   // ---- Game mode: free play, or first to reach a score / kill streak / number of player KOs. Whoever runs the bots (the host) picks it for everyone. ----
-  var gm = { mode: 0, t: [0, 500, 5, 10, 200, 10] }, matchOver = false, endMatchHook = null, mapSel = 0;
+  var gm = { mode: 0, t: [0, 500, 5, 10, 200, 10, 0] }, matchOver = false, endMatchHook = null, mapSel = 0;
   function desiredMap() {                          // like the game mode, the host (whoever runs the bots) picks the map for everybody
     if (rules().mode === 4) return 1;               // control points only exist on the sky islands
     if (!room || botHost()) return mapSel;
@@ -716,6 +754,19 @@
     if (n[0] !== n[1]) return n[0] < n[1] ? 0 : 1;
     var id = String(myPeerId() || ''), h = 0; for (var k = 0; k < id.length; k++) h += id.charCodeAt(k);
     return h % 2;
+  }
+  // ---- Practice: no goal, and you choose your own form, element, weapon and movement ability (from the menu) ----
+  var practiceActive = false, pracPick = { form: 1, elem: 1, weap: 0, abil: 1 };
+  function applyPractice() {
+    setClass(pracPick.form); hp = HP_MAX; colorIdx = pracPick.elem; weapon = pracPick.weap; ability = pracPick.abil; jetFuel = JET_MAX; abilityCd = 0; jumpsLeft = 2;
+    showWeapon(); showAbility(); showHp();
+  }
+  function updatePractice() {
+    var want = rules().mode === 6;
+    if (want === practiceActive) return;
+    practiceActive = want;
+    if (want) applyPractice();
+    else { setClass(1); hp = HP_MAX; colorIdx = 1; weapon = 0; ability = 1; abilityCd = 0; showWeapon(); showAbility(); showHp(); }
   }
   function applyCoinLoadout() { setClass(0); hp = HP_MAX; colorIdx = 3; weapon = 1; ability = 0; jetFuel = JET_MAX; abilityCd = 0; showWeapon(); showAbility(); showHp(); }   // Gnome, extra jump, missile, void
   function updateCoin() {
@@ -838,19 +889,19 @@
     var l = room.peers(), h = hostId();
     for (var i = 0; i < l.length; i++) {
       if (l[i].peer === h && l[i].presence && typeof l[i].presence.gm === 'number') {
-        var m = l[i].presence.gm | 0; return { mode: m >= 0 && m <= 5 ? m : 0, target: Math.max(1, Math.min(9999, num(l[i].presence.gt, 1) | 0)) };
+        var m = l[i].presence.gm | 0; return { mode: m >= 0 && m <= 6 ? m : 0, target: Math.max(1, Math.min(9999, num(l[i].presence.gt, 1) | 0)) };
       }
     }
     return myRules();
   }
   function goalText() {
     var r = rules(); if (!r.mode) return '';
-    if (r.mode === 4) return '';
+    if (r.mode === 4 || r.mode === 6) return '';
     return ' · ' + ['', 'Score ' + myScore() + ' / ' + r.target, 'Streak ' + streak + ' / ' + r.target, 'Player KOs ' + pKills + ' / ' + r.target, '', 'Coins ' + coins + ' / ' + r.target][r.mode];
   }
   function checkWin() {
     if (matchOver || !endMatchHook) return;
-    var r = rules(); if (!r.mode || r.mode === 4) return;
+    var r = rules(); if (!r.mode || r.mode === 4 || r.mode === 6) return;
     var v = r.mode === 1 ? myScore() : r.mode === 2 ? streak : r.mode === 3 ? pKills : coins;
     if (v >= r.target) endMatchHook(true, null);
   }     // scoreboard stats (streak counts players only)
@@ -2507,16 +2558,29 @@
     // ---- game mode picker, result screen, replay ----
     var gmMode = document.getElementById('gmMode'), gmTarget = document.getElementById('gmTarget'), gmNote = document.getElementById('gmNote');
     var resEl = document.getElementById('result'), resRows = document.getElementById('resRows');
-    var GM_DEFAULT = [0, 500, 5, 10, 200, 10], mapSelect = document.getElementById('mapSelect');
+    var GM_DEFAULT = [0, 500, 5, 10, 200, 10, 0], mapSelect = document.getElementById('mapSelect');
     mapSelect.addEventListener('change', function () { mapSel = mapSelect.value | 0; if (mapSel === 0 && gm.mode === 4) gm.mode = 0; syncGmControls(); });
     mapSelect.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    (function () {                                    // practice pickers: every form, element, weapon and movement ability
+      function fill(id, names, key) {
+        var el = document.getElementById(id);
+        names.forEach(function (n, i) { var o = document.createElement('option'); o.value = String(i); o.textContent = n; el.appendChild(o); });
+        el.value = String(pracPick[key]);
+        el.addEventListener('change', function () { pracPick[key] = el.value | 0; if (practiceActive) applyPractice(); });
+        el.addEventListener('keydown', function (e) { e.stopPropagation(); });
+      }
+      fill('pracForm', ['Gnome', 'Penguin', 'Jack', 'T-Rex'], 'form');
+      fill('pracElem', ['Fire', 'Ice', 'Poison', 'Void'], 'elem');
+      fill('pracWeap', WEAPONS.map(function (w) { return w.name; }), 'weap');
+      fill('pracAbil', ABILITIES.map(function (a) { return a.name; }), 'abil');
+    })();
     function syncGmControls() {                    // show the real rules; only the host can change them while others are connected
       var r = rules(), mine = !room || botHost();
-      gmMode.disabled = !mine; gmTarget.disabled = !mine || r.mode === 0; mapSelect.disabled = !mine;
+      gmMode.disabled = !mine; gmTarget.disabled = !mine || r.mode === 0; mapSelect.disabled = !mine; document.getElementById('pracRow').style.display = r.mode === 6 ? 'block' : 'none'; if (r.mode === 6) gmTarget.disabled = true;
       if (document.activeElement !== mapSelect) mapSelect.value = String(desiredMap());
       if (document.activeElement !== gmMode) gmMode.value = String(r.mode);
-      if (document.activeElement !== gmTarget) gmTarget.value = r.mode ? String(r.target) : '';
-      gmNote.textContent = !mine ? 'The host (whoever has been here longest) picks the map and game mode.' :
+      if (document.activeElement !== gmTarget) gmTarget.value = r.mode && r.mode !== 6 ? String(r.target) : '';
+      gmNote.textContent = r.mode === 6 && mine ? 'No goal: choose your own form, element, weapon and movement ability below. Respawns keep your picks.' : !mine ? 'The host (whoever has been here longest) picks the map and game mode.' :
         r.mode === 5 ? 'Everyone is a Gnome with extra jump, missiles and void. A bot KO is worth 1 coin; knocking out a player takes ALL their coins. First to ' + r.target + ' coins wins.' : r.mode === 4 ? 'Sky islands. Everyone is a T-Rex with fire missiles and a jetpack. Bots are T-Rexes here and do not affect capture. Hold each point for 5 s uncontested; the first team to ' + r.target + ' points wins.' : r.mode === 0 ? 'No goal: just play.' : 'First to reach ' + r.target + (r.mode === 1 ? ' points' : r.mode === 2 ? ' in a row (player KOs without going down)' : ' player KOs') + ' wins.';
       updateKillHud();
     }
@@ -2531,6 +2595,7 @@
       var cr = randomCorner(); pos.set(cr[0], EYE + (cr[2] || 0), cr[1]);
       setClass(1, true); showWeapon(); showAbility(); showHp();
       coins = 0; if (coinActive) applyCoinLoadout();
+      if (practiceActive) applyPractice();
       if (cpActive) { cpReset(); applyTeamLoadout(); }
       if (botHostNow) for (var i = 0; i < bots.length; i++) {
         var b = bots[i]; b.alive = true; b.hp = b.max; b.x = b.spawn[0]; b.z = b.spawn[1]; b.wp = b.spawn[2]; b.y = b.spawn[3] || 0; b.lastHit = null; b.freeze = 0; b.poison = 0; b.stacks = 0; b.nul = 0; b.airborne = false; b.route = null;
@@ -2594,6 +2659,7 @@
         sbRows.appendChild(tr);
       });
     }
+    window.mmBoard = function () { showBoard(!sbOn); };
     function showBoard(on) { if (on === sbOn) return; sbOn = on; sbEl.style.display = on ? 'block' : 'none'; if (on) renderBoard(); }
     window.addEventListener('keydown', function (e) { if (e.code === 'Tab') { e.preventDefault(); if (!menuOpen) showBoard(true); } });
     window.addEventListener('keyup', function (e) { if (e.code === 'Tab') { e.preventDefault(); showBoard(false); } });
@@ -2634,7 +2700,7 @@
       hp = HP_MAX; velY = 0; mvx = 0; mvz = 0;
       freezeT = 0; poisonT = 0; poisonStacks = 0; nullT = 0; kbActive = false; dashT = 0; jetFuel = JET_MAX;
       var cr = randomCorner(); pos.set(cr[0], EYE + (cr[2] || 0), cr[1]);
-      if (coinActive) applyCoinLoadout(); else if (cpActive) { applyTeamLoadout(); } else applyCatchupLoadout();   // the further behind you are on the scoreboard, the better your new loadout
+      if (practiceActive) applyPractice(); else if (coinActive) applyCoinLoadout(); else if (cpActive) { applyTeamLoadout(); } else applyCatchupLoadout();   // the further behind you are on the scoreboard, the better your new loadout
     }
     showHp();
     return died;
@@ -2813,7 +2879,7 @@
     return g;
   }
   function updateLoot(t) {
-    if (coinActive) { for (var cid in lootBoxes) { scene.remove(lootBoxes[cid]); delete lootBoxes[cid]; } return; }   // coin rush: fixed loadout, no chests
+    if (coinActive || practiceActive) { for (var cid in lootBoxes) { scene.remove(lootBoxes[cid]); delete lootBoxes[cid]; } return; }   // coin rush: fixed loadout, no chests
     if (cpActive) { for (var lid in lootBoxes) { scene.remove(lootBoxes[lid]); delete lootBoxes[lid]; } return; }   // control points: fixed loadout, no chests
     var nowMs = netNow(), cur = Math.floor(nowMs / LOOT_SLOT), live = {};
     for (var k = cur - Math.ceil(LOOT_LIFE / LOOT_SLOT); k <= cur; k++) {
@@ -2960,6 +3026,64 @@
     if (room) room.emit('shot', { p: p, v: v, g: W.g, w: W.w, c: colorIdx }).catch(function () {});
   }
 
+
+  // ---------- Touch controls: left stick moves, drag the right side to look, buttons for attack / movement ability / jump / sprint ----------
+  var touch = { on: false, mx: 0, mz: 0, fire: false, ab: false, jump: false, sprint: false };
+  (function () {
+    var root = document.getElementById('touch'), stick = document.getElementById('tStick'), knob = document.getElementById('tKnob'), look = document.getElementById('tLook');
+    var atk = document.getElementById('tAtk'), abl = document.getElementById('tAbil'), jmp = document.getElementById('tJump'), spr = document.getElementById('tSprint'), sc = document.getElementById('tScores');
+    function enable() { if (touch.on) return; touch.on = true; document.body.classList.add('touch'); }
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) enable();
+    window.addEventListener('touchstart', enable, { passive: true });
+    function hold(el, key) {                                   // a button that is "down" while a finger is on it
+      var id = null;
+      el.addEventListener('pointerdown', function (e) { e.preventDefault(); id = e.pointerId; try { el.setPointerCapture(id); } catch (x) {} touch[key] = true; el.classList.add('on'); });
+      function up(e) { if (e.pointerId !== id) return; id = null; touch[key] = false; el.classList.remove('on'); }
+      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+    }
+    hold(atk, 'fire'); hold(abl, 'ab'); hold(jmp, 'jump'); hold(spr, 'sprint');
+    sc.addEventListener('click', function () { if (window.mmBoard) window.mmBoard(); });
+    // joystick
+    var sid = null, R = 50;
+    function move(e) {
+      var r = stick.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.sqrt(dx * dx + dy * dy) || 1, k = Math.min(1, d / R);
+      var nx = dx / d * k, ny = dy / d * k;
+      knob.style.transform = 'translate(' + (nx * R) + 'px,' + (ny * R) + 'px)';
+      touch.mx = Math.abs(nx) < 0.12 ? 0 : nx; touch.mz = Math.abs(ny) < 0.12 ? 0 : ny;     // up on the stick = forward (negative z)
+    }
+    stick.addEventListener('pointerdown', function (e) { e.preventDefault(); sid = e.pointerId; try { stick.setPointerCapture(sid); } catch (x) {} move(e); });
+    stick.addEventListener('pointermove', function (e) { if (e.pointerId === sid) move(e); });
+    function stickUp(e) { if (e.pointerId !== sid) return; sid = null; touch.mx = 0; touch.mz = 0; knob.style.transform = ''; }
+    stick.addEventListener('pointerup', stickUp); stick.addEventListener('pointercancel', stickUp); stick.addEventListener('lostpointercapture', stickUp);
+    // look: drag on the right side of the screen
+    var lid = null, lx = 0, ly = 0;
+    look.addEventListener('pointerdown', function (e) { e.preventDefault(); lid = e.pointerId; lx = e.clientX; ly = e.clientY; try { look.setPointerCapture(lid); } catch (x) {} });
+    look.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== lid) return;
+      yaw -= (e.clientX - lx) * 0.006; pitch -= (e.clientY - ly) * 0.006; lx = e.clientX; ly = e.clientY;
+    });
+    function lookUp(e) { if (e.pointerId === lid) lid = null; }
+    look.addEventListener('pointerup', lookUp); look.addEventListener('pointercancel', lookUp); look.addEventListener('lostpointercapture', lookUp);
+    ['contextmenu', 'gesturestart'].forEach(function (n) { root.addEventListener(n, function (e) { e.preventDefault(); }); });
+    // cooldown rings + labels
+    var atkFg = atk.querySelector('.fg'), ablFg = abl.querySelector('.fg'), atkT = document.getElementById('tAtkT'), ablT = document.getElementById('tAbilT'), lastLbl = '';
+    function ring(fg, el, p, cooling) { fg.style.strokeDashoffset = (289 * (1 - Math.max(0, Math.min(1, p)))).toFixed(1); el.classList.toggle('cd', cooling); }
+    window.updateTouchUi = function () {
+      if (!touch.on) return;
+      root.style.display = (menuOpen || matchOver) ? 'none' : '';
+      var W = WEAPONS[weapon], A = ABILITIES[ability];
+      ring(atkFg, atk, fireCooldown > 0 ? 1 - fireCooldown / W.cd : 1, fireCooldown > 0);
+      var ap = 1, cool = false;
+      if (ability === 3) { ap = jetFuel / JET_MAX; cool = jetFuel < JET_MAX * 0.999; }      // jetpack: the ring is the fuel tank
+      else if (ability === 0) { ap = jumpsLeft / 2; cool = jumpsLeft < 2; }                 // extra jump: the ring is your air jumps
+      else if (abilityCd > 0) { ap = 1 - abilityCd / A.cd; cool = true; }
+      ring(ablFg, abl, ap, cool);
+      abl.classList.toggle('off', nullT > 0 || freezeT > 0);
+      var lbl = W.name + '|' + A.name; if (lbl !== lastLbl) { lastLbl = lbl; atkT.textContent = W.name; ablT.textContent = A.name; }
+    };
+    window.mmTouch = touch;
+  })();
+
   // ---------- Main loop ----------
   var last = performance.now(), hudTick = 0;
   function frame(now) {
@@ -2987,8 +3111,9 @@
     if (keys.Space) jump = true;
     if (keys.ShiftLeft || keys.ShiftRight) sprint = true;
     if (keys.KeyF) shoot = true;
+    if (touch.on) { mx += touch.mx; mz += touch.mz; if (touch.jump) jump = true; if (touch.sprint) sprint = true; if (touch.fire) shoot = true; }
 
-    var abUse = !!(keys.KeyE || (pad && pad.buttons[6] && (pad.buttons[6].pressed || pad.buttons[6].value > 0.5)));
+    var abUse = !!(keys.KeyE || touch.ab || (pad && pad.buttons[6] && (pad.buttons[6].pressed || pad.buttons[6].value > 0.5)));
     var startNow = !!(pad && pad.buttons[9] && pad.buttons[9].pressed);
     if (startNow && !prevStart && window.toggleMenuFromPad) window.toggleMenuFromPad();
     prevStart = startNow;
@@ -3008,6 +3133,7 @@
       if (poisonT <= 0) { poisonStacks = 0; showHp(); }
     }
     inMX = mx; inMZ = mz;
+    if (touch.on) window.updateTouchUi();
     abilityCd -= dt;
     if (abUse && !prevAbUse && abilityCd <= 0) useAbility();
     prevAbUse = abUse;
@@ -3065,7 +3191,7 @@
     collideShots(dt);
     updateShots(dt);
     updateBursts(dt);
-    updateFx(dt); updateVfx(dt); checkWin(); if (desiredMap() !== curMap) applyMap(desiredMap()); if (!FLOOR) updateIslandFx(dt); updateCoin(); updateCp(dt, now / 1000);
+    updateFx(dt); updateVfx(dt); checkWin(); if (desiredMap() !== curMap) applyMap(desiredMap()); if (!FLOOR) updateIslandFx(dt); updatePractice(); updateCoin(); updateCp(dt, now / 1000);
     updateBots(dt);
     sendBots(now);
     updateFloaters(dt);
