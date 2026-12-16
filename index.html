@@ -884,12 +884,12 @@
     showBot();
   }
   function cpReset() { for (var i = 0; i < 3; i++) { cpS[i].o = -1; cpS[i].ct = -1; cpS[i].pr = 0; cpPrevOwner[i] = -1; } tsc[0] = 0; tsc[1] = 0; }
-  function chooseTeam() {                          // join the smaller team (ties: by id)
-    var n = [0, 0];
-    if (room) { var l = room.peers(); for (var i = 0; i < l.length; i++) { var p = l[i]; if (p.isMe || !p.presence) continue; var t = p.presence.tm; if (t === 0 || t === 1) n[t]++; } }
-    if (n[0] !== n[1]) return n[0] < n[1] ? 0 : 1;
-    var id = String(myPeerId() || ''), h = 0; for (var k = 0; k < id.length; k++) h += id.charCodeAt(k);
-    return h % 2;
+  function chooseTeam() {                          // 2v2 with four players: everyone ranks all players by id and takes team = rank mod 2 (so simultaneous starters agree)
+    var n = [0, 0], ids = [String(myPeerId() || '')], others = 0, assigned = 0;
+    if (room) { var l = room.peers(); for (var i = 0; i < l.length; i++) { var p = l[i]; if (p.isMe) continue; ids.push(String(p.peer)); others++; var t = p.presence ? p.presence.tm : -1; if (t === 0 || t === 1) { n[t]++; assigned++; } } }
+    if (others && assigned === others && n[0] !== n[1]) return n[0] < n[1] ? 0 : 1;       // joining a game already in progress: take the smaller team
+    ids.sort();
+    return ids.indexOf(String(myPeerId() || '')) % 2;
   }
   // ---- Practice: no goal, and you choose your own form, element, weapon and movement ability (from the menu) ----
   var practiceActive = false, pracPick = { form: 1, elem: 1, weap: 0, abil: 1 };
