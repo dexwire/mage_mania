@@ -83,6 +83,9 @@
   #result button { flex: 1; font: 600 15px/1 system-ui, sans-serif; padding: 13px; border-radius: 8px; cursor: pointer; color: var(--hud-fg); background: rgba(128,128,128,0.15); border: 1px solid rgba(128,128,128,0.5); }
   #result button.big { background: #4d7cff; color: #fff; border-color: #4d7cff; }
   #cpHud { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 44px); z-index: 4; display: none; pointer-events: none; text-align: center; font: 700 13px/1.3 system-ui, sans-serif; }
+  #kothHud { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 44px); z-index: 4; display: none; pointer-events: none; text-align: center; font: 700 13px/1.3 system-ui, sans-serif; color: var(--hud-fg); }
+  #kothHud .ks { display: inline-block; padding: 5px 14px; border-radius: 8px; background: var(--hud-bg); border: 2px solid #888; margin-bottom: 4px; }
+  #kothHud .kl { font-size: 12px; opacity: 0.9; text-shadow: 0 1px 3px rgba(0,0,0,0.5); }
   #cpHud .cps { display: inline-block; padding: 5px 12px; border-radius: 8px; background: var(--hud-bg); border: 1px solid rgba(128,128,128,0.5); margin-bottom: 4px; }
   #cpHud .cpr { display: flex; gap: 6px; justify-content: center; }
   #cpHud .cpi { padding: 4px 10px; border-radius: 8px; background: var(--hud-bg); color: var(--hud-fg); border: 2px solid #888; min-width: 88px; }
@@ -212,6 +215,7 @@
 <div id="flash"></div>
 <button id="hudToggle" type="button" aria-expanded="false" aria-controls="hud">Info &amp; controls<span class="arr">&#9662;</span></button>
 <div id="killHud">Kills: 0</div>
+<div id="kothHud"><div class="ks"></div><div class="kl"></div></div>
 <div id="cpHud"><div class="cps"></div><div class="cpr"><div class="cpi"><span></span></div><div class="cpi"><span></span></div><div class="cpi"><span></span></div></div></div>
 <div id="loadoutMsg"></div>
 <div id="result"><div class="card"><h1 id="resTitle"></h1><p id="resSub"></p><table><tbody id="resRows"></tbody></table>
@@ -237,9 +241,9 @@
     <div class="tab on" id="tab-play">
     <button id="menuPlay" class="big" type="button">Play</button>
     <h2>Map</h2>
-    <div class="row"><select id="mapSelect" aria-label="Map"><option value="0">Castle</option><option value="1">Sky islands</option></select></div>
+    <div class="row"><select id="mapSelect" aria-label="Map"><option value="0">Castle</option><option value="1">Sky islands</option><option value="2">Colosseum</option></select></div>
     <h2>Game mode</h2>
-    <div class="row"><select id="gmMode" aria-label="Game mode"><option value="0">Free play (no goal)</option><option value="1">First to a score</option><option value="2">First to a kill streak</option><option value="3">First to player KOs</option><option value="4">Control points (Sky islands, T-Rex)</option><option value="5">Coin rush (Gnome, jump, missile, void)</option><option value="6">Practice (pick what you are)</option></select><input id="gmTarget" type="number" min="1" max="9999" step="1" aria-label="Target"></div>
+    <div class="row"><select id="gmMode" aria-label="Game mode"><option value="0">Free play (no goal)</option><option value="1">First to a score</option><option value="2">First to a kill streak</option><option value="3">First to player KOs</option><option value="4">Control points (Sky islands, T-Rex)</option><option value="5">Coin rush (Gnome, jump, missile, void)</option><option value="6">Practice (pick what you are)</option><option value="7">King of the Hill (Colosseum, Penguin, first to 15)</option></select><input id="gmTarget" type="number" min="1" max="9999" step="1" aria-label="Target"></div>
     <p id="gmNote"></p>
     <div id="pracRow" style="display:none"><h2>Practice loadout</h2>
       <div class="row"><select id="pracForm" aria-label="Form"></select><select id="pracElem" aria-label="Element"></select></div>
@@ -641,6 +645,135 @@
       ISL.spawns.push([p[0][0], p[0][1], 1, h]);
     });
   })();
+
+  // ======================= COLOSSEUM MAP (King of the Hill) =======================
+  // A stone arena (radius 20) with a stepped dais in the middle (the hill), eight square piers and four low barriers. Stands rise from the arena edge
+  // in 1.5 m rows (0.45 m high, so you simply walk up them) to a promenade at 5.85 m, ringed by an 11 m outer wall. Eight sunken tunnels lead from
+  // the arena under the stands into little spawn halls. Everything is built from a 1 m grid whose cells are merged into boxes; walls are [x0, x1, z0, z1, top, base].
+  var COL = { walls: [], corners: [], spots: [], paths: [], spawns: [] };
+  var COL_R = 20, HILL_R = 7.8, HILL_TOP = 1.35, COL_BOUND = 42.3;
+  var colG = new THREE.Group(); colG.visible = false; scene.add(colG);
+  var hillG = new THREE.Group(); hillG.visible = false; colG.add(hillG);
+  var hillDisc, hillRing, hillBeam, hillCrown;
+  (function buildColosseum() {
+    var sandTex = canvasTex(function (cx) {
+      cx.fillStyle = '#eef4fa'; cx.fillRect(0, 0, 128, 128);
+      for (var i = 0; i < 600; i++) { var l = 205 + (Math.random() * 50 | 0); cx.fillStyle = 'rgba(' + (l - 18) + ',' + (l - 6) + ',' + l + ',0.45)'; cx.fillRect(Math.random() * 128, Math.random() * 128, 2 + Math.random() * 4, 1 + Math.random() * 2); }
+      speckle(cx, 300, 0.08);
+    });
+    // ---- 1. classify every 1 m cell ----
+    function inTunnel(ax, az) { return (az >= 7 && az <= 11 && ax < 30) || (ax >= 7 && ax <= 11 && az < 30); }       // (ax, az = |x|, |z| of the cell centre; the second form is the same tunnel turned 90 degrees)
+    function inHall(ax, az) { return (ax >= 30 && ax <= 38 && az >= 5 && az <= 13) || (az >= 30 && az <= 38 && ax >= 5 && ax <= 13); }
+    function cellInfo(cx, cz) {
+      var r = Math.sqrt(cx * cx + cz * cz), ax = Math.abs(cx), az = Math.abs(cz);
+      if (r >= 43) return null;
+      if (r >= 41) return { top: 11, kind: 3 };                                                           // outer wall
+      if (r < COL_R) return r < 4.5 ? { top: HILL_TOP, kind: 4 } : r < 6 ? { top: 0.9, kind: 4 } : r < 7.5 ? { top: 0.45, kind: 4 } : null;   // the dais
+      var row = Math.min(13, Math.floor((r - COL_R) / 1.5) + 1), top = 0.45 * row;
+      if (inTunnel(ax, az) || inHall(ax, az)) return top >= 3.55 ? { top: top, base: 3.2, kind: 5 } : null;   // tunnel: open trench near the arena, roofed once the stands are high enough
+      return { top: top, kind: row & 1 };
+    }
+    COL.cellInfo = cellInfo;
+    var boxes = [], open = {};
+    for (var j = -43; j < 43; j++) {
+      var run = null;
+      for (var i = -43; i <= 43; i++) {
+        var info = i < 43 ? cellInfo(i + 0.5, j + 0.5) : null;
+        var key = info ? info.top + '|' + (info.base === undefined ? '' : info.base) + '|' + info.kind : null;
+        if (run && run.key === key) { run.x1 = i + 1; continue; }
+        if (run) {                                                                                         // close the run: extend the box above it if it matches exactly
+          var ok = run.key + '|' + run.x0 + '|' + run.x1, prev = open[ok];
+          if (prev && prev.z1 === j) prev.z1 = j + 1; else { run.z0 = j; run.z1 = j + 1; open[ok] = run; boxes.push(run); }
+        }
+        run = info ? { key: key, x0: i, x1: i + 1, top: info.top, base: info.base, kind: info.kind } : null;
+      }
+    }
+    var kcol = [[1, 0.93, 0.74], [0.92, 0.82, 0.62], [0.64, 0.56, 0.46], [0.9, 0.76, 0.58], [1, 0.96, 0.86], [0.66, 0.6, 0.54]];   // stand rows (2), ?, outer wall, dais, tunnel roof
+    kcol[2] = kcol[3] = [0.72, 0.6, 0.45];
+    var vis = [];
+    boxes.forEach(function (b) {
+      COL.walls.push([b.x0, b.x1, b.z0, b.z1, b.top, b.base]);
+      vis.push({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.base === undefined ? 0 : b.base, y1: b.top, c: kcol[b.kind] });
+    });
+    // ---- 2. cover in the arena: eight square piers and four low barriers ----
+    [[-10, -10, 4.2], [10, -10, 3.4], [-10, 10, 3.4], [10, 10, 4.2], [0, -10.5, 2.6], [0, 10.5, 2.6], [-10.5, 0, 2.6], [10.5, 0, 2.6]].forEach(function (q) {
+      var x0 = q[0] - 1, x1 = q[0] + 1, z0 = q[1] - 1, z1 = q[1] + 1;
+      if (Math.abs(q[0]) < 0.1 || Math.abs(q[1]) < 0.1) { x0 = q[0] - (Math.abs(q[0]) < 0.1 ? 1 : 0.75); x1 = q[0] + (Math.abs(q[0]) < 0.1 ? 1 : 0.75); z0 = q[1] - (Math.abs(q[1]) < 0.1 ? 1 : 0.75); z1 = q[1] + (Math.abs(q[1]) < 0.1 ? 1 : 0.75); }
+      COL.walls.push([x0, x1, z0, z1, q[2]]);
+      vis.push({ x0: x0, x1: x1, z0: z0, z1: z1, y0: 0, y1: q[2], c: kcol[4] });
+      vis.push({ x0: x0 - 0.15, x1: x1 + 0.15, z0: z0 - 0.15, z1: z1 + 0.15, y0: q[2] - 0.3, y1: q[2], c: kcol[0] });
+    });
+    [[-15.5, 0], [15.5, 0], [0, -15.5], [0, 15.5]].forEach(function (q) {
+      COL.walls.push([q[0] - 1, q[0] + 1, q[1] - 1, q[1] + 1, 1.2]);
+      vis.push({ x0: q[0] - 1, x1: q[0] + 1, z0: q[1] - 1, z1: q[1] + 1, y0: 0, y1: 1.2, c: kcol[1] });
+    });
+    // the floor under everything (a thin slab so shots and feet have something to land on)
+    COL.walls.unshift([-45, 45, -45, 45, 0.01, -1]);
+    // ---- 3. merge every box into one mesh (one draw call) ----
+    var pos = [], nor = [], uvs = [], col = [], idx = [], vc = 0, T = 3;
+    function face(vs, n, c, uk) {
+      for (var k = 0; k < 4; k++) { pos.push(vs[k][0], vs[k][1], vs[k][2]); nor.push(n[0], n[1], n[2]); col.push(c[0], c[1], c[2]); uvs.push(vs[k][uk[0]] / T, vs[k][uk[1]] / T); }
+      idx.push(vc, vc + 1, vc + 2, vc, vc + 2, vc + 3); vc += 4;
+    }
+    vis.forEach(function (b) {
+      var x0 = b.x0, x1 = b.x1, y0 = b.y0, y1 = b.y1, z0 = b.z0, z1 = b.z1, c = b.c, d = [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8];
+      face([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0], d, [2, 1]);
+      face([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0], d, [2, 1]);
+      face([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0], c, [0, 2]);
+      face([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], d, [0, 2]);
+      face([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], d, [0, 1]);
+      face([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [0, 0, -1], d, [0, 1]);
+    });
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx);
+    colG.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: stoneTex, vertexColors: true })));
+    // ---- 4. floors, desert, sun, torches, window slits ----
+    var desert = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshLambertMaterial({ color: 0xdbe6f0 }));
+    desert.rotation.x = -Math.PI / 2; desert.position.y = -0.05; colG.add(desert);
+    var hallFloor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshLambertMaterial({ map: stoneTex, color: 0x9a8f80 }));
+    hallFloor.rotation.x = -Math.PI / 2; hallFloor.position.y = 0.005; hallFloor.material.map = stoneTex.clone(); hallFloor.material.map.repeat.set(30, 30); hallFloor.material.map.needsUpdate = true; hallFloor.material.map.wrapS = hallFloor.material.map.wrapT = THREE.RepeatWrapping; colG.add(hallFloor);
+    sandTex.repeat.set(7, 7);
+    var sand = new THREE.Mesh(new THREE.CircleGeometry(COL_R, 64), new THREE.MeshLambertMaterial({ map: sandTex, color: 0xf2f6fb }));
+    sand.rotation.x = -Math.PI / 2; sand.position.y = 0.02; colG.add(sand);
+    var sunC = new THREE.Mesh(new THREE.SphereGeometry(14, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfff6dd, fog: false })); sunC.position.set(-120, 70, -220); colG.add(sunC);
+    var slitMat = new THREE.MeshBasicMaterial({ color: 0x2a2018 }), flameMat = new THREE.MeshBasicMaterial({ color: 0xffa030 }), potMat = new THREE.MeshLambertMaterial({ color: 0x4a3a2c });
+    for (var a = 0; a < 36; a++) {                                                                        // tall dark arches in the outer wall's inner face
+      var an = a / 36 * 6.2832, sl = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 4.2), slitMat);
+      sl.position.set(Math.cos(an) * 40.95, 8.6, Math.sin(an) * 40.95); sl.lookAt(0, 8.6, 0); colG.add(sl);
+      var tp = new THREE.Mesh(new THREE.CircleGeometry(1.1, 12, 0, Math.PI), slitMat); tp.position.set(Math.cos(an) * 40.94, 10.7, Math.sin(an) * 40.94); tp.lookAt(0, 10.7, 0); colG.add(tp);
+    }
+    function brazier(x, z) {
+      var pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.9, 8), potMat); pot.position.set(x, 0.45, z); colG.add(pot);
+      var fl = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.7, 7), flameMat); fl.position.set(x, 1.2, z); colG.add(fl);
+    }
+    // ---- 5. spawn halls, pickup spots, bot patrols ----
+    [[34, 9], [34, -9], [-34, 9], [-34, -9], [9, 34], [-9, 34], [9, -34], [-9, -34]].forEach(function (h) {
+      COL.corners.push([h[0], h[1], 0]); COL.spots.push([h[0], h[1], 0]);
+      var sx = h[0] > 0 ? 1 : -1, sz = h[1] > 0 ? 1 : -1, hx = Math.abs(h[0]) > Math.abs(h[1]);
+      var c1 = hx ? [h[0] + sx * 2.5, h[1] + 3.2] : [h[0] + 3.2, h[1] + sz * 2.5], c2 = hx ? [h[0] + sx * 2.5, h[1] - 3.2] : [h[0] - 3.2, h[1] + sz * 2.5];
+      brazier(c1[0], c1[1]); brazier(c2[0], c2[1]);
+    });
+    COL.spots.push([12, 0, 0], [-12, 0, 0], [0, 12, 0], [0, -12, 0]);
+    function ring(r, a0, dir) { var l = []; for (var k = 0; k < 16; k++) { var an = a0 + dir * k / 16 * 6.2832; l.push([+(Math.cos(an) * r).toFixed(2), +(Math.sin(an) * r).toFixed(2)]); } return l; }
+    COL.paths = [
+      ring(17.5, 0, 1),                                                                                 // penguin: round the arena
+      ring(17.5, 3.1416, -1),                                                                           // gnome: round the other way
+      [[-12, 3], [12, 3], [12, -3], [-12, -3]],                                                  // jack: back and forth across the dais
+      [[19, 9], [34, 9], [19, 9], [17, 0], [19, -9], [34, -9], [19, -9], [17, 0]]                       // t-rex: in and out of two tunnels
+    ];
+    COL.paths.forEach(function (pt) { COL.spawns.push([pt[0][0], pt[0][1], 1, 0]); });
+    // ---- 6. the hill: a glowing disc + ring on the dais, a faint beam, and a golden crown turning above it ----
+    hillDisc = new THREE.Mesh(new THREE.CircleGeometry(HILL_R, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.14, depthWrite: false }));
+    hillDisc.rotation.x = -Math.PI / 2; hillDisc.position.y = HILL_TOP + 0.02;   // (not shown: the ring and beam mark the zone)
+    hillRing = new THREE.Mesh(new THREE.RingGeometry(HILL_R - 0.7, HILL_R, 64), new THREE.MeshBasicMaterial({ color: 0x4aa3ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+    hillRing.rotation.x = -Math.PI / 2; hillRing.position.y = 0.06; hillG.add(hillRing);                 // the zone edge, on the arena floor
+
+    hillBeam = new THREE.Mesh(new THREE.CylinderGeometry(HILL_R, HILL_R, 17.35, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x4aa3ff, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
+    hillBeam.position.y = 17.35 / 2;                      // from the arena floor up (the dais steps poke through it) hillG.add(hillBeam);
+    hillCrown = new THREE.Mesh(new THREE.OctahedronGeometry(0.55), new THREE.MeshBasicMaterial({ color: 0xffd23f, fog: false }));
+    hillCrown.scale.set(1, 1.4, 1); hillCrown.position.y = HILL_TOP + 4.2; hillG.add(hillCrown);
+  })();
   function groundAt(x, z, yRef, step) {                // highest slab top at (x, z) that is no more than `step` above yRef (or -1e9 if there's nothing)
     var best = -1e9;
     for (var i = 0; i < WALLS.length; i++) {
@@ -716,17 +849,18 @@
     if (!Array.isArray(d.v)) return;
     spawnShot(d.p, d.v, paletteColor(d.c), d.g, d.w, msg.peer, d.c);   // pass the colour index so others see the same element effect
   }
-  function updateKillHud() { document.getElementById('killHud').textContent = 'Kills: ' + kills + goalText(); }
+  function updateKillHud() { document.getElementById('killHud').textContent = rules().mode === 7 ? 'Score: ' + kothScore() + ' / ' + rules().target : 'Kills: ' + kills + goalText(); }
   // Overall score: player KOs are worth the most, then your best streak, then bot KOs; every death costs a little.
   function scoreOf(pk, bk, dt, bs) { return Math.max(0, pk * 100 + bs * 40 + bk * 25 - dt * 20); }
   var pKills = 0, bKills = 0, deaths = 0, streak = 0, bestStreak = 0;
   // ---- Game mode: free play, or first to reach a score / kill streak / number of player KOs. Whoever runs the bots (the host) picks it for everyone. ----
-  var gm = { mode: 0, t: [0, 500, 5, 10, 200, 10, 0] }, matchOver = false, endMatchHook = null, mapSel = 0;
+  var gm = { mode: 0, t: [0, 500, 5, 10, 200, 10, 0, 15] }, matchOver = false, endMatchHook = null, mapSel = 0;
   function desiredMap() {                          // like the game mode, the host (whoever runs the bots) picks the map for everybody
     if (rules().mode === 4) return 1;               // control points only exist on the sky islands
+    if (rules().mode === 7) return 2;               // king of the hill only exists in the colosseum
     if (!room || botHost()) return mapSel;
     var l = room.peers(), h = hostId();
-    for (var i = 0; i < l.length; i++) if (l[i].peer === h && l[i].presence && typeof l[i].presence.mp === 'number') return (l[i].presence.mp | 0) === 1 ? 1 : 0;
+    for (var i = 0; i < l.length; i++) if (l[i].peer === h && l[i].presence && typeof l[i].presence.mp === 'number') return Math.max(0, Math.min(2, l[i].presence.mp | 0));
     return curMap;
   }
 
@@ -736,11 +870,13 @@
   var CPS = [{ x: -19, z: -32, y: 9, name: 'NW isle' }, { x: 0, z: 0, y: 11, name: 'Summit' }, { x: 19, z: 32, y: 9, name: 'SE isle' }];   // two opposite 9 m corner islands + the summit
   var cpActive = false, myTeam = 0, cpS = [{ o: -1, ct: -1, pr: 0 }, { o: -1, ct: -1, pr: 0 }, { o: -1, ct: -1, pr: 0 }], tsc = [0, 0], peerTeams = {}, cpPrevOwner = [-1, -1, -1];
   function friendly(owner) { return cpActive && owner !== 'me' && peerTeams[owner] === myTeam; }
-  function setBotsTrex(on) {                        // control points: every bot is a T-Rex (and goes back to itself afterwards)
+  function setBotsTrex(on) { setBotsForm(on ? 'trex' : null); }     // control points: every bot is a T-Rex (and goes back to itself afterwards)
+  function setBotsForm(kind) {                      // kind: 'trex', 'penguin' (king of the hill) or null = every bot back to itself
     for (var i = 0; i < bots.length; i++) {
       var b = bots[i];
       if (!b.cfg) b.cfg = { max: b.max, speed: b.speed, walkRate: b.walkRate, rad: b.rad, h: b.h, R: b.R, barScale: b.barScale, barY: b.barY, tint: b.tint, build: b.cfgBuild, name: b.name };
-      var c = on ? { max: 170, speed: 4.5, walkRate: 8, rad: 0.59, h: 1.84, R: 0.41, barScale: 0.95, tint: 0x3f8f3a, build: buildTrex, name: 'T-Rex' } : b.cfg;
+      var c = kind === 'trex' ? { max: 170, speed: 4.5, walkRate: 8, rad: 0.59, h: 1.84, R: 0.41, barScale: 0.95, tint: 0x3f8f3a, build: buildTrex, name: 'T-Rex' } :
+              kind === 'penguin' ? { max: 200, speed: 3, walkRate: 9, rad: 0.65, h: 2.05, R: 0.45, barScale: 1, tint: 0x2b3050, build: buildPenguin, name: 'Penguin' } : b.cfg;
       b.max = c.max; b.hp = c.max; b.speed = c.speed; b.walkRate = c.walkRate; b.rad = c.rad; b.h = c.h; b.R = c.R; b.barScale = c.barScale; b.barY = c.h + 0.45; b.tint = c.tint; b.name = c.name;
       while (b.model.children.length) b.model.remove(b.model.children[0]);
       b.tintMat = lam(c.tint, 0.15); b.anim = c.build(b); fitModel(b.model, c.name, c.h); b.bar.scale.setScalar(c.barScale);
@@ -767,6 +903,48 @@
     practiceActive = want;
     if (want) applyPractice();
     else { setClass(1); hp = HP_MAX; colorIdx = 1; weapon = 0; ability = 1; abilityCd = 0; showWeapon(); showAbility(); showHp(); }
+  }
+
+  // ---- King of the Hill (colosseum only): everyone is a Penguin with lob, freeze and dash. Be the only player on the hill to score 1 point per
+  // second (two players on it = nobody scores; bots do not count). Each player counts their own time and shares it, so there is no host maths. ----
+  var kothPts = 0;
+  function kothScore() { return kothPts + Math.floor(hillT / 4); }     // 3 / 1 points for knockouts, plus 1 for every 4 s alone on the hill
+  var kothActive = false, hillT = 0, kothLastSec = -1, kothHudEl = document.getElementById('kothHud'), kothStatus = -1;
+  var HILL_COLORS = [0x4aa3ff, 0x44ff88, 0xff4444, 0xffaa33];     // neutral, yours, contested, someone else's
+  function applyKothLoadout() { setClass(1); hp = HP_MAX; colorIdx = 1; weapon = 0; ability = 1; abilityCd = 0; showWeapon(); showAbility(); showHp(); }
+  function onHill(x, y, z) { return Math.sqrt(x * x + z * z) <= HILL_R && y > -0.5 && y < HILL_TOP + 3.5; }
+  function updateKoth(dt, t) {
+    var want = rules().mode === 7 && curMap === 2;
+    if (want !== kothActive) {
+      kothActive = want; hillT = 0; kothLastSec = -1; kothStatus = -1; hillG.visible = want; kothHudEl.style.display = want ? 'block' : 'none';
+      kothPts = 0; setBotsForm(want ? 'penguin' : null);
+      if (want) { applyKothLoadout(); var cr = randomCorner(); pos.set(cr[0], EYE + (cr[2] || 0), cr[1]); velY = 0; mvx = 0; mvz = 0; onGround = false; }
+      else { applyKothLoadout(); }
+      updateKillHud();
+    }
+    if (!kothActive) return;
+    hillCrown.rotation.y = t * 1.6; hillRing.material.opacity = 0.75 + Math.sin(t * 3) * 0.2; hillCrown.position.y = HILL_TOP + 4.2 + Math.sin(t * 2) * 0.25;
+    var me = onHill(pos.x, pos.y - EYE, pos.z), others = 0;
+    for (var id in avatars) { var a = avatars[id].position; if (onHill(a.x, a.y, a.z)) others++; }
+    var st = me ? (others ? 2 : 1) : (others ? 3 : 0);                // 0 empty, 1 yours, 2 contested, 3 someone else's
+    if (st !== kothStatus) {
+      kothStatus = st; var c = HILL_COLORS[st];
+      hillDisc.material.color.setHex(c); hillRing.material.color.setHex(c); hillBeam.material.color.setHex(c); hillBeam.material.opacity = st === 0 ? 0.05 : 0.12;
+      kothHudEl.firstChild.style.borderColor = '#' + ('000000' + c.toString(16)).slice(-6);
+    }
+    if (st === 1 && !matchOver) {
+      hillT += dt;
+    }
+    if (!matchOver && kothScore() >= rules().target && endMatchHook) { updateKillHud(); endMatchHook(true); }
+    var sec = Math.floor(hillT * 2) + kothPts * 1000;
+    if (sec !== kothLastSec) {
+      kothLastSec = sec; updateKillHud();
+      var best = null, tg = rules().target;
+      if (room) { var l = room.peers(); for (var i = 0; i < l.length; i++) { var p = l[i]; if (p.isMe || !p.presence) continue; var h = num(p.presence.ht, -1); if (h >= 0 && (!best || h > best.h)) best = { h: h, n: 'Player ' + String(p.peer).slice(-4) }; } }
+      kothHudEl.firstChild.textContent = 'KING OF THE HILL · ' + ['Hill empty', 'You hold the hill', 'Contested!', 'Someone else holds it'][kothStatus < 0 ? 0 : kothStatus] + ' · You ' + kothScore() + ' / ' + tg;
+      kothHudEl.lastChild.textContent = (st === 1 ? 'Next point in ' + (4 - Math.floor(hillT % 4)) + ' s · ' : '') + '3 pts: KO from the hill · 1 pt: KO someone on it' + (best ? ' · Leader: ' + (best.h > kothScore() ? best.n + ' ' + Math.floor(best.h) : 'you') : '');
+    }
+    kothHudEl.firstChild.textContent = 'KING OF THE HILL · ' + ['Hill empty', 'You hold the hill', 'Contested!', 'Someone else holds it'][kothStatus < 0 ? 0 : kothStatus] + ' · You ' + kothScore() + ' / ' + rules().target;
   }
   function applyCoinLoadout() { setClass(0); hp = HP_MAX; colorIdx = 3; weapon = 1; ability = 0; jetFuel = JET_MAX; abilityCd = 0; showWeapon(); showAbility(); showHp(); }   // Gnome, extra jump, missile, void
   function updateCoin() {
@@ -861,10 +1039,14 @@
     cpVisuals(t);
   }
   function applyMap(m) {
-    curMap = m; FLOOR = (m === 0); BX = m ? 26 : 19.6; BZ = m ? 45.5 : 39.6;
-    castleG.visible = (m === 0); islandG.visible = (m === 1);
-    WALLS.length = 0; Array.prototype.push.apply(WALLS, m ? ISL.walls : CASTLE_WALLS);
-    if (m) {                                       // bright fantasy sky
+    curMap = m; FLOOR = (m === 0); BX = m === 2 ? COL_BOUND : m ? 26 : 19.6; BZ = m === 2 ? COL_BOUND : m ? 45.5 : 39.6;
+    castleG.visible = (m === 0); islandG.visible = (m === 1); colG.visible = (m === 2);
+    var MP = m === 2 ? COL : ISL;
+    WALLS.length = 0; Array.prototype.push.apply(WALLS, m === 2 ? COL.walls : m ? ISL.walls : CASTLE_WALLS);
+    if (m === 2) {                                 // pale winter sky
+      scene.background = new THREE.Color(0xc4d9ec); scene.fog = new THREE.Fog(0xd6e4f0, 70, 300);
+      ambient.color.setHex(0xe2ecff); ambient.intensity = 0.62; fill.color.setHex(0xffffff); fill.intensity = 0.5; fill.position.set(-0.5, 1, -0.3);
+    } else if (m) {                                       // bright fantasy sky
       scene.background = new THREE.Color(0x8ec5ff); scene.fog = new THREE.Fog(0xbcdcff, 45, 180);
       ambient.color.setHex(0xe4eeff); ambient.intensity = 0.85; fill.color.setHex(0xfff0cc); fill.intensity = 0.9; fill.position.set(-0.4, 1, -0.7);
     } else {
@@ -872,7 +1054,7 @@
       ambient.color.setHex(0x8890b8); ambient.intensity = 0.25; fill.color.setHex(0x8fa0ff); fill.intensity = 0.12; fill.position.set(0.4, 1, 0.6);
     }
     for (var i = 0; i < bots.length; i++) {        // bots: this map's patrol and spawn (the host puts them there; others follow its snapshots)
-      var b = bots[i]; b.path = m ? ISL.paths[i] : b.pathC; b.spawn = m ? ISL.spawns[i] : b.spawnC;
+      var b = bots[i]; b.path = m ? MP.paths[i] : b.pathC; b.spawn = m ? MP.spawns[i] : b.spawnC;
       b.alive = true; b.hp = b.max; b.x = b.spawn[0]; b.z = b.spawn[1]; b.wp = b.spawn[2]; b.y = b.spawn[3] || 0; b.freeze = 0; b.poison = 0; b.stacks = 0; b.nul = 0; b.airborne = false; b.route = null; b.lastHit = null;
       b.G.visible = true; b.bar.visible = true; b.snap = null;
     }
@@ -889,7 +1071,7 @@
     var l = room.peers(), h = hostId();
     for (var i = 0; i < l.length; i++) {
       if (l[i].peer === h && l[i].presence && typeof l[i].presence.gm === 'number') {
-        var m = l[i].presence.gm | 0; return { mode: m >= 0 && m <= 6 ? m : 0, target: Math.max(1, Math.min(9999, num(l[i].presence.gt, 1) | 0)) };
+        var m = l[i].presence.gm | 0; return { mode: m >= 0 && m <= 7 ? m : 0, target: Math.max(1, Math.min(9999, num(l[i].presence.gt, 1) | 0)) };
       }
     }
     return myRules();
@@ -897,11 +1079,12 @@
   function goalText() {
     var r = rules(); if (!r.mode) return '';
     if (r.mode === 4 || r.mode === 6) return '';
+    if (r.mode === 7) return '';
     return ' · ' + ['', 'Score ' + myScore() + ' / ' + r.target, 'Streak ' + streak + ' / ' + r.target, 'Player KOs ' + pKills + ' / ' + r.target, '', 'Coins ' + coins + ' / ' + r.target][r.mode];
   }
   function checkWin() {
     if (matchOver || !endMatchHook) return;
-    var r = rules(); if (!r.mode || r.mode === 4 || r.mode === 6) return;
+    var r = rules(); if (!r.mode || r.mode === 4 || r.mode === 6 || r.mode === 7) return;
     var v = r.mode === 1 ? myScore() : r.mode === 2 ? streak : r.mode === 3 ? pKills : coins;
     if (v >= r.target) endMatchHook(true, null);
   }     // scoreboard stats (streak counts players only)
@@ -1028,6 +1211,10 @@
     var x = num(d.p[0], 0), y = num(d.p[1], 0), z = num(d.p[2], 0);
     burst(x, y + 1, z, new THREE.Color(0xff7043), 3.5); sfx('ko', x, z);
     floatText('KO', x, y + 2.3, z, '#ff4d4d');
+    if (d.by && d.by === myPeerId() && kothActive && !matchOver) {          // king of the hill: 3 points for a KO made from the hill, 1 for KO-ing someone on it
+      var pts = onHill(pos.x, pos.y - EYE, pos.z) ? 3 : onHill(x, y, z) ? 1 : 0;
+      if (pts) { kothPts += pts; floatText('+' + pts, pos.x, pos.y + 0.6, pos.z, '#ffd23f'); sfx('loot'); updateKillHud(); }
+    }
     if (d.by && d.by === myPeerId()) { addKill(false); if (coinActive && !matchOver) coins += Math.max(0, Math.min(9999, num(d.c, 0) | 0)); }    // we were the one who knocked them out
   }
   if (window.claude && claude.use) {       // running inside Claude: its built-in room
@@ -1461,7 +1648,7 @@
     lastSend = now;
     room.presence({ x: +pos.x.toFixed(2), y: +(pos.y - EYE).toFixed(2), z: +pos.z.toFixed(2), yaw: +yaw.toFixed(3), t: pc,
                     h: Math.max(0, Math.round(hp)), m: HP_MAX, f: freezeT > 0 ? 1 : 0, ps: poisonT > 0 ? poisonStacks : 0, vl: nullT > 0 ? 1 : 0,
-                    a: +myAge().toFixed(1), n: Date.now(), u: myU, k: kills, j: jetOn ? 1 : 0, co: coinActive ? coins : -1, pk: pKills, bk: bKills, dt: deaths, bs: bestStreak, gm: gm.mode, gt: gm.t[gm.mode], mp: mapSel, tm: cpActive ? myTeam : -1, cp: cpActive && botHostNow ? cpS.map(function (c) { return [c.o, c.ct, Math.round(c.pr * 10)]; }) : null, ts: cpActive && botHostNow ? [+tsc[0].toFixed(1), +tsc[1].toFixed(1)] : null })
+                    a: +myAge().toFixed(1), n: Date.now(), u: myU, k: kills, j: jetOn ? 1 : 0, co: coinActive ? coins : -1, pk: pKills, bk: bKills, dt: deaths, bs: bestStreak, gm: gm.mode, gt: gm.t[gm.mode], mp: mapSel, ht: kothActive ? kothScore() : -1, tm: cpActive ? myTeam : -1, cp: cpActive && botHostNow ? cpS.map(function (c) { return [c.o, c.ct, Math.round(c.pr * 10)]; }) : null, ts: cpActive && botHostNow ? [+tsc[0].toFixed(1), +tsc[1].toFixed(1)] : null })
       .catch(function () {});
   }
 
@@ -2601,8 +2788,8 @@
     // ---- game mode picker, result screen, replay ----
     var gmMode = document.getElementById('gmMode'), gmTarget = document.getElementById('gmTarget'), gmNote = document.getElementById('gmNote');
     var resEl = document.getElementById('result'), resRows = document.getElementById('resRows');
-    var GM_DEFAULT = [0, 500, 5, 10, 200, 10, 0], mapSelect = document.getElementById('mapSelect');
-    mapSelect.addEventListener('change', function () { mapSel = mapSelect.value | 0; if (mapSel === 0 && gm.mode === 4) gm.mode = 0; syncGmControls(); });
+    var GM_DEFAULT = [0, 500, 5, 10, 200, 10, 0, 15], mapSelect = document.getElementById('mapSelect');
+    mapSelect.addEventListener('change', function () { mapSel = mapSelect.value | 0; if (mapSel !== 1 && gm.mode === 4) gm.mode = 0; if (mapSel !== 2 && gm.mode === 7) gm.mode = 0; syncGmControls(); });
     mapSelect.addEventListener('keydown', function (e) { e.stopPropagation(); });
     (function () {                                    // practice pickers: every form, element, weapon and movement ability
       function fill(id, names, key) {
@@ -2623,11 +2810,11 @@
       if (document.activeElement !== mapSelect) mapSelect.value = String(desiredMap());
       if (document.activeElement !== gmMode) gmMode.value = String(r.mode);
       if (document.activeElement !== gmTarget) gmTarget.value = r.mode && r.mode !== 6 ? String(r.target) : '';
-      gmNote.textContent = r.mode === 6 && mine ? 'No goal: choose your own form, element, weapon and movement ability below. Respawns keep your picks.' : !mine ? 'The host (whoever has been here longest) picks the map and game mode.' :
+      gmNote.textContent = r.mode === 7 ? 'Colosseum. Everyone (bots too) is a Penguin with lob, freeze and dash. Points: 1 for every 4 s you hold the hill ALONE (bots do not count; two players on it = nobody scores), 3 for knocking a player out while you stand on the hill, 1 for knocking out a player who is on it while you are outside. First to ' + r.target + ' wins.' : r.mode === 6 && mine ? 'No goal: choose your own form, element, weapon and movement ability below. Respawns keep your picks.' : !mine ? 'The host (whoever has been here longest) picks the map and game mode.' :
         r.mode === 5 ? 'Everyone is a Gnome with extra jump, missiles and void. A bot KO is worth the 1-3 coins it carries; knocking out a player takes ALL their coins. First to ' + r.target + ' coins wins.' : r.mode === 4 ? 'Sky islands. Everyone is a T-Rex with fire missiles and a jetpack. Bots are T-Rexes here and do not affect capture. Hold each point for 5 s uncontested; the first team to ' + r.target + ' points wins.' : r.mode === 0 ? 'No goal: just play.' : 'First to reach ' + r.target + (r.mode === 1 ? ' points' : r.mode === 2 ? ' in a row (player KOs without going down)' : ' player KOs') + ' wins.';
       updateKillHud();
     }
-    gmMode.addEventListener('change', function () { gm.mode = gmMode.value | 0; if (!gm.t[gm.mode]) gm.t[gm.mode] = GM_DEFAULT[gm.mode]; if (gm.mode === 4) { mapSel = 1; mapSelect.value = '1'; } syncGmControls(); });
+    gmMode.addEventListener('change', function () { gm.mode = gmMode.value | 0; if (!gm.t[gm.mode]) gm.t[gm.mode] = GM_DEFAULT[gm.mode]; if (gm.mode === 4) { mapSel = 1; mapSelect.value = '1'; } if (gm.mode === 7) { mapSel = 2; mapSelect.value = '2'; } syncGmControls(); });
     gmTarget.addEventListener('input', function () { var v = Math.max(1, Math.min(9999, gmTarget.value | 0)); if (gm.mode) { gm.t[gm.mode] = v; } updateKillHud(); });
     gmTarget.addEventListener('keydown', function (e) { e.stopPropagation(); });
     gmMode.addEventListener('keydown', function (e) { e.stopPropagation(); });
@@ -2639,6 +2826,7 @@
       setClass(1, true); showWeapon(); showAbility(); showHp();
       coins = 0; for (var cdk in coinDrops) { scene.remove(coinDrops[cdk]); delete coinDrops[cdk]; } if (coinActive) applyCoinLoadout();
       if (practiceActive) applyPractice();
+      hillT = 0; kothPts = 0; if (kothActive) applyKothLoadout();
       if (cpActive) { cpReset(); applyTeamLoadout(); }
       if (botHostNow) for (var i = 0; i < bots.length; i++) {
         var b = bots[i]; b.alive = true; b.hp = b.max; b.x = b.spawn[0]; b.z = b.spawn[1]; b.wp = b.spawn[2]; b.y = b.spawn[3] || 0; b.lastHit = null; b.freeze = 0; b.poison = 0; b.stacks = 0; b.nul = 0; b.airborne = false; b.route = null;
@@ -2655,7 +2843,7 @@
       resEl.className = iWon ? 'win' : 'lose'; resEl.style.display = 'flex';
       document.getElementById('resTitle').textContent = iWon ? 'VICTORY' : 'DEFEAT';
       document.getElementById('resSub').textContent = r.mode === 4 ? (iWon ? 'Your team (' : 'Team ') + winnerName + (iWon ? ')' : '') + ' reached ' + r.target + ' points.' : (iWon ? 'You' : winnerName || 'Another player') + ' reached ' +
-        (r.mode === 1 ? r.target + ' points' : r.mode === 2 ? 'a ' + r.target + ' kill streak' : r.mode === 5 ? r.target + ' coins' : r.target + ' player KOs') + '.';
+        (r.mode === 1 ? r.target + ' points' : r.mode === 2 ? 'a ' + r.target + ' kill streak' : r.mode === 5 ? r.target + ' coins' : r.mode === 7 ? r.target + ' King of the Hill points' : r.target + ' player KOs') + '.';
       while (resRows.firstChild) resRows.removeChild(resRows.firstChild);
       [['Your score', myScore()], ["Players KO'd", pKills], ["Bots KO'd", bKills], ['Deaths', deaths], ['Best streak', bestStreak]].forEach(function (a) {
         var tr = document.createElement('tr'); cell(tr, a[0]); cell(tr, String(a[1]), 'n'); resRows.appendChild(tr);
@@ -2744,13 +2932,13 @@
       hp = HP_MAX; velY = 0; mvx = 0; mvz = 0;
       freezeT = 0; poisonT = 0; poisonStacks = 0; nullT = 0; kbActive = false; dashT = 0; jetFuel = JET_MAX;
       var cr = randomCorner(); pos.set(cr[0], EYE + (cr[2] || 0), cr[1]);
-      if (practiceActive) applyPractice(); else if (coinActive) applyCoinLoadout(); else if (cpActive) { applyTeamLoadout(); } else applyCatchupLoadout();   // the further behind you are on the scoreboard, the better your new loadout
+      if (practiceActive) applyPractice(); else if (kothActive) applyKothLoadout(); else if (coinActive) applyCoinLoadout(); else if (cpActive) { applyTeamLoadout(); } else applyCatchupLoadout();   // the further behind you are on the scoreboard, the better your new loadout
     }
     showHp();
     return died;
   }
   function randomCorner() {                          // a random corner, preferring ones with nobody close by
-    var cs = FLOOR ? [[-15, -36], [15, -36], [-15, 36], [15, 36]] : cpActive ? ISL.corners.slice(myTeam * 2, myTeam * 2 + 2) : ISL.corners, free = [];   // control points: each team spawns on its own end island
+    var cs = FLOOR ? [[-15, -36], [15, -36], [-15, 36], [15, 36]] : curMap === 2 ? COL.corners : cpActive ? ISL.corners.slice(myTeam * 2, myTeam * 2 + 2) : ISL.corners, free = [];   // control points: each team spawns on its own end island
     for (var i = 0; i < cs.length; i++) {
       var ok = true;
       for (var id in avatars) { var a = avatars[id].position; if (Math.abs(a.x - cs[i][0]) < 10 && Math.abs(a.z - cs[i][1]) < 10) { ok = false; break; } }
@@ -2856,7 +3044,14 @@
   }
   function healSpot(k, salt) {                              // a random open spot (not inside or hugging a wall)
     var r = rng(k * 7919 + 13 + (salt || 0));
-    if (!FLOOR) return ISL.spots[Math.floor(r() * ISL.spots.length)];      // islands: a fixed list of safe spots, [x, z, height]
+    if (curMap === 2) {                                      // colosseum: a random seat on the stands (never in a tunnel or hall)
+      for (var q = 0; q < 60; q++) {
+        var ang = r() * 6.2832, rad = 22 + r() * 16, cx = Math.floor(Math.cos(ang) * rad) + 0.5, cz = Math.floor(Math.sin(ang) * rad) + 0.5, ci = COL.cellInfo(cx, cz);
+        if (ci && ci.base === undefined && ci.kind <= 1) return [cx, cz, ci.top];
+      }
+      return [0, 0, HILL_TOP];
+    }
+    if (!FLOOR) { var SP = ISL.spots; return SP[Math.floor(r() * SP.length)]; }      // islands: a fixed list of safe spots, [x, z, height]
     for (var n = 0; n < 40; n++) {
       var x = (r() * 2 - 1) * 18, z = (r() * 2 - 1) * 38, ok = true;
       for (var i = 0; i < WALLS.length; i++) {
@@ -2923,7 +3118,7 @@
     return g;
   }
   function updateLoot(t) {
-    if (coinActive || practiceActive) { for (var cid in lootBoxes) { scene.remove(lootBoxes[cid]); delete lootBoxes[cid]; } return; }   // coin rush: fixed loadout, no chests
+    if (coinActive || practiceActive || kothActive) { for (var cid in lootBoxes) { scene.remove(lootBoxes[cid]); delete lootBoxes[cid]; } return; }   // coin rush: fixed loadout, no chests
     if (cpActive) { for (var lid in lootBoxes) { scene.remove(lootBoxes[lid]); delete lootBoxes[lid]; } return; }   // control points: fixed loadout, no chests
     var nowMs = netNow(), cur = Math.floor(nowMs / LOOT_SLOT), live = {};
     for (var k = cur - Math.ceil(LOOT_LIFE / LOOT_SLOT); k <= cur; k++) {
@@ -3236,7 +3431,7 @@
     collideShots(dt);
     updateShots(dt);
     updateBursts(dt);
-    updateFx(dt); updateVfx(dt); checkWin(); if (desiredMap() !== curMap) applyMap(desiredMap()); if (!FLOOR) updateIslandFx(dt); updatePractice(); updateCoin(); updateCp(dt, now / 1000);
+    updateFx(dt); updateVfx(dt); checkWin(); if (desiredMap() !== curMap) applyMap(desiredMap()); if (curMap === 1) updateIslandFx(dt); updateKoth(dt, now / 1000); updatePractice(); updateCoin(); updateCp(dt, now / 1000);
     updateBots(dt);
     sendBots(now);
     updateFloaters(dt);
