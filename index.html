@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Mage Mania</title>
-<meta name="claude:search" content="Mage Mania: a multiplayer first-person wizard arena, set in a castle or on floating sky islands. Choose a form (penguin, gnome, jack-in-the-box or T-Rex), a weapon (bomb, rocket, wave or big orb) and an element (fire, ice, poison or void), then dash, double jump, teleport or fly a jetpack. Fight patrolling bots and other players, grab heal crosses and brown loot chests, and play free-for-all, first-to-score, streak, KO or capture-point matches. Join friends with a short code. Works with a gamepad or keyboard and mouse.">
+<meta name="claude:search" content="Mage Mania: a multiplayer first-person wizard arena, set in a castle or on floating sky islands. Choose a form (penguin, gnome, Jack-in-the-Box or T-Rex), a weapon (bomb, rocket, wave or big orb) and an element (fire, ice, poison or void), then dash, double jump, teleport or fly a jetpack. Fight patrolling bots and other players, grab heal crosses and brown loot chests, and play free-for-all, first-to-score, streak, KO or capture-point matches. Join friends with a short code. Works with a gamepad or keyboard and mouse.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
   :root { box-sizing: border-box; --hud-bg: rgba(255,255,255,0.8); --hud-fg: #1a1d24; --bg: #dfe3ea; --menu-solid: #ffffff; }
@@ -95,29 +95,6 @@
   #cpHud .cpr { display: flex; gap: 6px; justify-content: center; }
   #cpHud .cpi { padding: 4px 10px; border-radius: 8px; background: var(--hud-bg); color: var(--hud-fg); border: 2px solid #888; min-width: 88px; }
 
-  /* ---- touch controls (phones / tablets) ---- */
-  #touch { position: fixed; inset: 0; z-index: 5; display: none; pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
-  body.touch #touch { display: block; }
-  body.touch #kit { transform: scale(0.72); transform-origin: bottom center; bottom: calc(env(safe-area-inset-bottom, 0px) + 4px); }
-  #tLook { position: absolute; right: 0; top: 0; width: 62%; height: 100%; pointer-events: auto; touch-action: none; }
-  .tb { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; color: #fff; display: flex; align-items: center; justify-content: center; text-align: center; flex-direction: column;
-        font: 700 11px/1.1 system-ui, -apple-system, sans-serif; background: rgba(20,24,40,0.45); border: 0; -webkit-tap-highlight-color: transparent; }
-  .tb.on { background: rgba(120,140,255,0.55); }
-  .tb svg.ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
-  .tb svg.ring circle { fill: none; stroke-width: 6; }
-  .tb svg.ring .bg { stroke: rgba(255,255,255,0.22); }
-  .tb svg.ring .fg { stroke: #7dffa0; stroke-linecap: round; stroke-dasharray: 289; stroke-dashoffset: 0; }
-  .tb.cd svg.ring .fg { stroke: #ffb347; }
-  .tb.off { opacity: 0.4; }
-  .tb .big { font-size: 22px; line-height: 1; margin-bottom: 2px; }
-  #tAtk { width: 104px; height: 104px; right: calc(env(safe-area-inset-right, 0px) + 22px); bottom: calc(env(safe-area-inset-bottom, 0px) + 40px); }
-  #tAbil { width: 82px; height: 82px; right: calc(env(safe-area-inset-right, 0px) + 136px); bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); }
-  #tJump { width: 62px; height: 62px; right: calc(env(safe-area-inset-right, 0px) + 40px); bottom: calc(env(safe-area-inset-bottom, 0px) + 160px); }
-  #tSprint { width: 58px; height: 58px; left: calc(env(safe-area-inset-left, 0px) + 168px); bottom: calc(env(safe-area-inset-bottom, 0px) + 150px); }
-  #tScores { width: 46px; height: 46px; right: calc(env(safe-area-inset-right, 0px) + 12px); top: 56px; font-size: 10px; }
-  #tStick { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 26px); bottom: calc(env(safe-area-inset-bottom, 0px) + 36px); width: 132px; height: 132px; border-radius: 50%; pointer-events: auto; touch-action: none;
-            background: rgba(20,24,40,0.35); border: 2px solid rgba(255,255,255,0.35); }
-  #tKnob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(255,255,255,0.55); pointer-events: none; }
   #loadoutMsg {
     position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 52px); z-index: 6; opacity: 0; transition: opacity 0.4s;
     font: 600 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--hud-fg); background: var(--hud-bg); text-align: center;
@@ -249,7 +226,7 @@
     <h2>Map</h2>
     <div class="row"><select id="mapSelect" aria-label="Map"><option value="0">Castle</option><option value="1">Sky islands</option><option value="2">Colosseum</option><option value="3">Forest canopy</option></select></div>
     <h2>Game mode</h2>
-    <div class="row"><select id="gmMode" aria-label="Game mode"><option value="0">Free play (no goal)</option><option value="1">First to a score</option><option value="2">First to a kill streak</option><option value="3">First to player KOs</option><option value="4">Control points (Sky islands, T-Rex)</option><option value="5">Coin rush (Gnome, jump, missile, void)</option><option value="6">Practice (pick what you are)</option><option value="7">King of the Hill (Colosseum, Penguin, first to 15)</option><option value="8">Infection (Forest: tag, survivors win on time)</option></select><input id="gmTarget" type="number" min="1" max="9999" step="1" aria-label="Target"></div>
+    <div class="row"><select id="gmMode" aria-label="Game mode"><option value="6">Practice (pick what you are)</option><option value="1">Classic (first to a score)</option><option value="4">Control points (Sky islands, T-Rex)</option><option value="5">Coin rush (Castle, Jack-in-the-Box, jump, orb, void)</option><option value="7">King of the Hill (Colosseum, Penguin)</option><option value="8">Infection (Forest: tag, survivors win on time)</option></select><input id="gmTarget" type="number" min="1" max="9999" step="1" aria-label="Target"></div>
     <p id="gmNote"></p>
     <div id="pracRow" style="display:none"><h2>Practice loadout</h2>
       <div class="row"><select id="pracForm" aria-label="Form"></select><select id="pracElem" aria-label="Element"></select></div>
@@ -283,10 +260,9 @@
     <div class="tab" id="tab-help">
     <h2>Controls</h2>
     <p><b>Keyboard:</b> WASD move · arrows look · Space jump · Shift sprint · F or click fire · E ability · Tab scoreboard · Esc or P menu · M sound</p>
-    <p><b>Touch (phones):</b> left stick moves · drag the right side to look · big button fires · ring button is your movement ability · Jump / Sprint buttons · Scores shows the board. The ring around the fire and ability buttons fills as they recharge (for the jetpack it is the fuel, for extra jump it is your air jumps).</p>
     <p><b>Controller:</b> sticks move and look · A jump · RT fire · LT ability · stick click or bumper sprint · Start menu. <b>In the menu:</b> D-pad or left stick moves, A presses a button (on a dropdown it picks the next choice, and left / right change it), B resumes, LB / RB switch tabs.</p>
     <p>Colours: <b>Fire</b> knockback and +30% damage · <b>Ice</b> freezes · <b>Poison</b> damage over time · <b>Void</b> nullifies the target's movement ability and sprint for 2 s (another void hit resets the timer; bots are slowed).</p>
-    <p>Dash goes the way you are moving, and you aim it up or down with where you look (dash backwards while looking down and you go back and up). <b>Jetpack:</b> hold the ability button to climb (limited fuel, refills on the ground). Heal crosses cure poison. Brown chests give a random weapon, colour, ability and form. Everyone starts as a Penguin with Freeze, Lob and Dash; each time you go down you get a new loadout, and the further behind the leader you are, the better it is.</p>
+    <p>Dash goes the way you are moving, and you aim it up or down with where you look (dash backwards while looking down and you go back and up). <b>Jetpack:</b> hold the ability button to climb (limited fuel, refills on the ground). Heal crosses cure poison. Brown chests give a random weapon, colour, ability and form. Everyone starts as a Penguin with Freeze, Bomb and Dash; each time you go down you get a new loadout, and the further behind the leader you are, the better it is.</p>
     </div>
   </div>
 </div>
@@ -303,15 +279,6 @@
 <div id="hpbar"><div class="lag"></div><div class="fill"></div><div class="txt"></div></div>
 
 
-<div id="touch">
-  <div id="tLook"></div>
-  <div id="tStick"><div id="tKnob"></div></div>
-  <div class="tb" id="tSprint"><span class="big">»</span>Sprint</div>
-  <button class="tb" id="tScores" type="button">Scores</button>
-  <div class="tb" id="tJump"><span class="big">▲</span>Jump</div>
-  <div class="tb" id="tAbil"><svg class="ring" viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="46"></circle><circle class="fg" cx="50" cy="50" r="46"></circle></svg><span class="big" id="tAbilI">✦</span><span id="tAbilT"></span></div>
-  <div class="tb" id="tAtk"><svg class="ring" viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="46"></circle><circle class="fg" cx="50" cy="50" r="46"></circle></svg><span class="big" id="tAtkI">✹</span><span id="tAtkT"></span></div>
-</div>
 <div id="kit">
   <div class="kc" id="kF"><div class="ki"></div><div><small>FORM</small><b></b><span></span></div><i class="kb"><u></u></i></div>
   <div class="kc" id="kW"><div class="ki"></div><div><small>WEAPON</small><b></b><span></span></div><i class="kb"><u></u></i></div>
@@ -987,19 +954,20 @@
   // Overall score: player KOs are worth the most, then your best streak, then bot KOs; every death costs a little.
   function scoreOf(pk, bk, dt, bs) { return Math.max(0, pk * 100 + bs * 40 + bk * 25 - dt * 20); }
   var pKills = 0, bKills = 0, deaths = 0, streak = 0, bestStreak = 0;
-  // ---- Game mode: free play, or first to reach a score / kill streak / number of player KOs. Whoever runs the bots (the host) picks it for everyone. ----
-  var gm = { mode: 0, t: [0, 500, 5, 10, 200, 10, 0, 15, 120] }, matchOver = false, endMatchHook = null, mapSel = 0;
+  // ---- Game mode: free play, or first to reach a score. Whoever runs the bots (the host) picks it for everyone. ----
+  var gm = { mode: 6, t: [0, 1000, 5, 10, 500, 25, 0, 25, 120] }, matchOver = false, endMatchHook = null, mapSel = 0;
   function desiredMap() {                          // like the game mode, the host (whoever runs the bots) picks the map for everybody
     if (rules().mode === 4) return 1;               // control points only exist on the sky islands
     if (rules().mode === 7) return 2;               // king of the hill only exists in the colosseum
     if (rules().mode === 8) return 3;               // infection only exists in the forest
+    if (rules().mode === 5) return 0;               // coin rush is played in the castle only
     if (!room || botHost()) return mapSel;
     var l = room.peers(), h = hostId();
     for (var i = 0; i < l.length; i++) if (l[i].peer === h && l[i].presence && typeof l[i].presence.mp === 'number') return Math.max(0, Math.min(3, l[i].presence.mp | 0));
     return curMap;
   }
 
-  // ---- Control points (sky islands only): everyone is a T-Rex with fire missiles and a jetpack. Two teams. Stand in a point, uncontested, for
+  // ---- Control points (sky islands only): everyone is a T-Rex with fire rockets and a jetpack. Two teams. Stand in a point, uncontested, for
   // 5 s to take it; every point you hold scores 1 per second for your team. The host runs the maths and shares it (so a new host carries on).
   var TEAM_NAMES = ['Blue', 'Orange'], TEAM_HEX = [0x3d8bff, 0xff8a2b], CP_CAP = 5, CP_R = 4.2;
   var CPS = [{ x: -19, z: -32, y: 9, name: 'NW isle' }, { x: 0, z: 0, y: 11, name: 'Summit' }, { x: 19, z: 32, y: 9, name: 'SE isle' }];   // two opposite 9 m corner islands + the summit
@@ -1008,12 +976,18 @@
     if (tagActive) { if (owner === 'me') return false; var oi = peerInf[owner]; return oi !== undefined && (oi === 1) === myInf; }
     return cpActive && owner !== 'me' && peerTeams[owner] === myTeam;
   }
-  function setBotsTrex(on) { setBotsForm(on ? 'trex' : null); }     // control points: every bot is a T-Rex (and goes back to itself afterwards)
-  function setBotsForm(kind) {                      // kind: 'trex', 'penguin' (king of the hill) or null = every bot back to itself
+  var botForm = null;
+  function syncBotForms() {                        // every frame: the bots' form follows the game mode (so two modes switching in one frame cannot undo each other)
+    var m = rules().mode, f = m === 4 ? 'trex' : m === 5 ? 'jack' : m === 7 ? 'penguin' : m === 8 ? 'gnome' : null;
+    if (f !== botForm) { botForm = f; setBotsForm(f); }
+  }
+  function setBotsForm(kind) {                      // kind: 'trex' (control points), 'jack' (coin rush), 'penguin' (king of the hill), 'gnome' (infection) or null = every bot back to itself
     for (var i = 0; i < bots.length; i++) {
       var b = bots[i];
       if (!b.cfg) b.cfg = { max: b.max, speed: b.speed, walkRate: b.walkRate, rad: b.rad, h: b.h, R: b.R, barScale: b.barScale, barY: b.barY, tint: b.tint, build: b.cfgBuild, name: b.name };
-      var c = kind === 'trex' ? { max: 170, speed: 4.5, walkRate: 8, rad: 0.59, h: 1.84, R: 0.41, barScale: 0.95, tint: 0x3f8f3a, build: buildTrex, name: 'T-Rex' } :
+      var c = kind === 'jack' ? { max: 150, speed: 4, walkRate: 7, rad: 0.56, h: 1.68, R: 0.39, barScale: 0.9, tint: 0xe0a020, build: buildJack, name: 'Jack-in-the-Box' } :
+              kind === 'gnome' ? { max: 120, speed: 5.5, walkRate: 15, rad: 0.5, h: 1.45, R: 0.35, barScale: 0.8, tint: 0x2f7a3a, build: buildGnome, name: 'Gnome' } :
+              kind === 'trex' ? { max: 170, speed: 4.5, walkRate: 8, rad: 0.59, h: 1.84, R: 0.41, barScale: 0.95, tint: 0x3f8f3a, build: buildTrex, name: 'T-Rex' } :
               kind === 'penguin' ? { max: 200, speed: 3, walkRate: 9, rad: 0.65, h: 2.05, R: 0.45, barScale: 1, tint: 0x2b3050, build: buildPenguin, name: 'Penguin' } : b.cfg;
       b.max = c.max; b.hp = c.max; b.speed = c.speed; b.walkRate = c.walkRate; b.rad = c.rad; b.h = c.h; b.R = c.R; b.barScale = c.barScale; b.barY = c.h + 0.45; b.tint = c.tint; b.name = c.name;
       while (b.model.children.length) b.model.remove(b.model.children[0]);
@@ -1043,7 +1017,7 @@
     else { setClass(1); hp = HP_MAX; colorIdx = 1; weapon = 0; ability = 1; abilityCd = 0; showWeapon(); showAbility(); showHp(); }
   }
 
-  // ---- King of the Hill (colosseum only): everyone is a Penguin with lob, freeze and dash. Be the only player on the hill to score 1 point per
+  // ---- King of the Hill (colosseum only): everyone is a Penguin with bomb, freeze and dash. Be the only player on the hill to score 1 point per
   // second (two players on it = nobody scores; bots do not count). Each player counts their own time and shares it, so there is no host maths. ----
   var kothPts = 0;
   function kothScore() { return kothPts + Math.floor(hillT / 4); }     // 3 / 1 points for knockouts, plus 1 for every 4 s alone on the hill
@@ -1055,7 +1029,7 @@
     var want = rules().mode === 7 && curMap === 2;
     if (want !== kothActive) {
       kothActive = want; hillT = 0; kothLastSec = -1; kothStatus = -1; hillG.visible = want; kothHudEl.style.display = want ? 'block' : 'none';
-      kothPts = 0; setBotsForm(want ? 'penguin' : null);
+      kothPts = 0;
       if (want) { applyKothLoadout(); var cr = randomCorner(); pos.set(cr[0], EYE + (cr[2] || 0), cr[1]); velY = 0; mvx = 0; mvz = 0; onGround = false; }
       else { applyKothLoadout(); }
       updateKillHud();
@@ -1084,8 +1058,9 @@
     }
     kothHudEl.firstChild.textContent = 'KING OF THE HILL · ' + ['Hill empty', 'You hold the hill', 'Contested!', 'Someone else holds it'][kothStatus < 0 ? 0 : kothStatus] + ' · You ' + kothScore() + ' / ' + rules().target;
   }
-  function applyCoinLoadout() { setClass(0); hp = HP_MAX; colorIdx = 3; weapon = 1; ability = 0; jetFuel = JET_MAX; abilityCd = 0; showWeapon(); showAbility(); showHp(); }   // Gnome, extra jump, missile, void
+  function applyCoinLoadout() { setClass(2); hp = HP_MAX; colorIdx = 3; weapon = 3; ability = 0; jetFuel = JET_MAX; abilityCd = 0; showWeapon(); showAbility(); showHp(); }   // Jack-in-the-Box, extra jump, orb, void
   function updateCoin() {
+    syncBotForms();
     var want = rules().mode === 5;
     if (want === coinActive) return;
     coinActive = want; coins = 0;
@@ -1093,7 +1068,7 @@
     else { setClass(1); hp = HP_MAX; colorIdx = 1; weapon = 0; ability = 1; abilityCd = 0; showWeapon(); showAbility(); showHp(); }
     updateKillHud();
   }
-  // ---------- Infection (tag), on the Forest: everyone is a Gnome with the wave, teleport and poison; no heals, no chests, no bots ----------
+  // ---------- Infection (tag), on the Forest: everyone is a Gnome with the wave, teleport and poison; no heals, no chests; the bots are Gnomes too ----------
   // One player starts infected (green); everyone else is a survivor (orange). An infected player tags a survivor by hitting them with a wave or
   // by touching them, and the survivor becomes infected too. If a survivor is still untagged when the round timer runs out, the survivors win;
   // if everybody is infected, the infection wins. Survivors can fight back: their waves hurt infected players (who respawn, still infected).
@@ -1282,8 +1257,8 @@
     var want = rules().mode === 4 && curMap === 1;
     if (want !== cpActive) {
       cpActive = want; cpHud.style.display = want ? 'block' : 'none'; cpGroup.visible = want;
-      if (want) { myTeam = chooseTeam(); cpReset(); setBotsTrex(true); applyTeamLoadout(); var cr = randomCorner(); pos.set(cr[0], EYE + (cr[2] || 0), cr[1]); velY = 0; onGround = false; }
-      else { setBotsTrex(false); setClass(1); hp = HP_MAX; colorIdx = 1; weapon = 0; ability = 1; abilityCd = 0; showWeapon(); showAbility(); showHp(); peerTeams = {}; }
+      if (want) { myTeam = chooseTeam(); cpReset(); applyTeamLoadout(); var cr = randomCorner(); pos.set(cr[0], EYE + (cr[2] || 0), cr[1]); velY = 0; onGround = false; }
+      else { setClass(1); hp = HP_MAX; colorIdx = 1; weapon = 0; ability = 1; abilityCd = 0; showWeapon(); showAbility(); showHp(); peerTeams = {}; }
     }
     if (!cpActive) return;
     peerTeams = {}; if (room) { var l = room.peers(); for (var i = 0; i < l.length; i++) { var p = l[i]; if (!p.isMe && p.presence && (p.presence.tm === 0 || p.presence.tm === 1)) peerTeams[p.peer] = p.presence.tm; } }
@@ -1326,7 +1301,7 @@
     var l = room.peers(), h = hostId();
     for (var i = 0; i < l.length; i++) {
       if (l[i].peer === h && l[i].presence && typeof l[i].presence.gm === 'number') {
-        var m = l[i].presence.gm | 0; return { mode: m >= 0 && m <= 8 ? m : 0, target: Math.max(1, Math.min(9999, num(l[i].presence.gt, 1) | 0)) };
+        var m = l[i].presence.gm | 0; return { mode: [1, 4, 5, 6, 7, 8].indexOf(m) >= 0 ? m : 6, target: Math.max(1, Math.min(9999, num(l[i].presence.gt, 1) | 0)) };
       }
     }
     return myRules();
@@ -1335,12 +1310,12 @@
     var r = rules(); if (!r.mode) return '';
     if (r.mode === 4 || r.mode === 6 || r.mode === 8) return '';
     if (r.mode === 7) return '';
-    return ' · ' + ['', 'Score ' + myScore() + ' / ' + r.target, 'Streak ' + streak + ' / ' + r.target, 'Player KOs ' + pKills + ' / ' + r.target, '', 'Coins ' + coins + ' / ' + r.target][r.mode];
+    return ' · ' + ['', 'Score ' + myScore() + ' / ' + r.target, '', '', '', 'Coins ' + coins + ' / ' + r.target][r.mode];
   }
   function checkWin() {
     if (matchOver || !endMatchHook) return;
     var r = rules(); if (!r.mode || r.mode === 4 || r.mode === 6 || r.mode === 7 || r.mode === 8) return;
-    var v = r.mode === 1 ? myScore() : r.mode === 2 ? streak : r.mode === 3 ? pKills : coins;
+    var v = r.mode === 1 ? myScore() : coins;
     if (v >= r.target) endMatchHook(true, null);
   }     // scoreboard stats (streak counts players only)
   var coins = 0, coinActive = false;                 // coin rush: bot KO = 1 coin, player KO = all of their coins
@@ -1799,7 +1774,7 @@
   }
 
   // Remote avatars
-  var MODEL_H = { 'Jack': 1.85, 'T-Rex': 1.8 };     // height the Jack / T-Rex models were drawn at; they are scaled to the hitbox height
+  var MODEL_H = { 'Jack-in-the-Box': 1.85, 'T-Rex': 1.8 };     // height the Jack-in-the-Box / T-Rex models were drawn at; they are scaled to the hitbox height
   function fitModel(m, name, h) { m.scale.setScalar(MODEL_H[name] ? h / MODEL_H[name] : 1); }
   var avatars = {};
   function makeAvatar(peerId, type) {              // same models as the bots, tinted half-way toward this peer's colour
@@ -1993,12 +1968,12 @@
     return { play: play, unlock: init, toggle: function () { setMuted(!muted); }, refresh: function () { var t = muted ? 'Sound: off' : 'Sound: on'; ['muteBtn', 'menuSound'].forEach(function (id) { var b = document.getElementById(id); if (b) b.textContent = t; }); } };
   })();
   function sfx(name, x, z, k) { AUDIO.play(name, x, z, k); }
-  ['mousedown', 'touchstart', 'keydown'].forEach(function (ev) { window.addEventListener(ev, function () { AUDIO.unlock(); }, { passive: true }); });
+  ['mousedown', 'keydown'].forEach(function (ev) { window.addEventListener(ev, function () { AUDIO.unlock(); }, { passive: true }); });
   document.getElementById('muteBtn').addEventListener('click', function () { AUDIO.toggle(); this.blur(); });
   window.addEventListener('keydown', function (e) { if (e.code === 'KeyM' && !e.repeat && !(e.target && e.target.tagName === 'INPUT')) AUDIO.toggle(); });
   AUDIO.refresh();
 
-  // ---------- Lob projectiles ----------
+  // ---------- Bomb projectiles ----------
   var shots = [];
   var shotGeo = new THREE.SphereGeometry(0.25, 12, 8), orbGeo = new THREE.SphereGeometry(0.7, 20, 14);
   function spawnShot(p, v, color, g, w, owner, ci) {
@@ -2027,7 +2002,7 @@
       if (s.mesh.position.y <= (FLOOR ? 0.25 : -45)) { scene.remove(s.mesh); s.mesh.material.dispose(); shots.splice(i, 1); }
     }
   }
-  var fireCooldown = 0, weapon = 0;   // starts on Lob
+  var fireCooldown = 0, weapon = 0;   // starts on Bomb
   // Projectile colour (rolled from chests and respawns); everyone sees the colour the shooter picked
   var COLORS = [
     { name: 'Red', hex: 0xff4d4d },
@@ -2061,7 +2036,7 @@
     penguin: svg('<path d="M12 3c-4 0-6 4-6 9s2 9 6 9 6-4 6-9-2-9-6-9z"/><path d="M9 9l3 2.5L15 9M9 21l-1 1.5M15 21l1 1.5"/>'),
     box:    svg('<rect x="4" y="15" width="16" height="7"/><path d="M9 15c4-1.5-4-3 0-4.5s-4-3 0-4.5"/><circle cx="12" cy="4" r="2.5"/>')
   };
-  var KIT_WEAPONS = [{ label: 'Lob Bomb', icon: 'bomb' }, { label: 'Missile', icon: 'missile' }, { label: 'Wave', icon: 'wave' }, { label: 'Big Orb', icon: 'orb' }];
+  var KIT_WEAPONS = [{ label: 'Bomb', icon: 'bomb' }, { label: 'Rocket', icon: 'missile' }, { label: 'Wave', icon: 'wave' }, { label: 'Big Orb', icon: 'orb' }];
   var KIT_ABIL = [{ label: 'Extra Jump', icon: 'jump' }, { label: 'Dash', icon: 'dash' }, { label: 'Teleport Up', icon: 'tele' }, { label: 'Jetpack', icon: 'jet' }];
   var KIT_ELEM = [
     { label: 'Fire', sub: 'Knockback, +30% dmg', icon: 'fire', css: '#ff6a3d' },
@@ -2115,14 +2090,14 @@
     showAbility();
   }
   showAbility();
-  // Lob: slow, high arc, short cooldown. Rocket: fast, nearly flat, ~3x the range, long cooldown.
+  // Bomb: slow, high arc, short cooldown. Rocket: fast, nearly flat, ~3x the range, long cooldown.
   var WEAPONS = [
     { name: 'Bomb', speed: 13.8, lift: 9, g: 20, cd: 0.5, w: 0 },
     { name: 'Rocket', speed: 26, lift: 2, g: 4, cd: 0.81, w: 1, color: 0xff6a3d },
-    { name: 'Ring', cd: 1.19, w: 2, color: 0x5ad1ff },  // expanding quarter-ring, short range
+    { name: 'Wave', cd: 1.19, w: 2, color: 0x5ad1ff },  // expanding quarter-circle wave, short range
     { name: 'Orb', speed: 10.9, lift: 1.5, g: 2, cd: 3.74, w: 3, color: 0xffffff }   // big slow orb: huge damage and splash, longest cooldown
   ];
-  var RING_DMG = 40;                                   // ring waves: modest damage, short range, quick recharge
+  var RING_DMG = 40;                                   // waves: modest damage, short range, quick recharge
   var rocketGeo = new THREE.BoxGeometry(0.2, 0.2, 0.9);
   // ---- Projectile collisions: ground, blocks, other players, and you (never the shooter) ----
   function hitAt(x, y, z, owner, gr) {
@@ -2551,11 +2526,11 @@
     bots.push(b);
     return b;
   }
-  // Penguin: tanky and slow. Gnome: shorter, faster, less health. Jack: in between. T-Rex: medium size, solid health, steady stomp.
+  // Penguin: tanky and slow. Gnome: shorter, faster, less health. Jack-in-the-Box: in between. T-Rex: medium size, solid health, steady stomp.
   makeBot({ name: 'Penguin', max: 200, speed: 3, walkRate: 9, rad: 0.65, h: 2.05, R: 0.45, barScale: 1, tint: 0x2b3050, path: BOT_PATH, spawn: [0, 2, 1], build: buildPenguin });
   makeBot({ name: 'Gnome', max: 120, speed: 5.5, walkRate: 15, rad: 0.5, h: 1.45, R: 0.35, barScale: 0.8, tint: 0x2f7a3a, path: BOT_PATH_REV, spawn: [-12, 2, 5], build: buildGnome });
-  // Jack-in-the-box: in between on size, health and speed; it hops along the penguin's route.
-  makeBot({ name: 'Jack', max: 150, speed: 4, walkRate: 7, rad: 0.56, h: 1.68, R: 0.39, barScale: 0.9, tint: 0xe0a020, path: BOT_PATH, spawn: [15, 2, 2], build: buildJack });
+  // Jack-in-the-Box: in between on size, health and speed; it hops along the penguin's route.
+  makeBot({ name: 'Jack-in-the-Box', max: 150, speed: 4, walkRate: 7, rad: 0.56, h: 1.68, R: 0.39, barScale: 0.9, tint: 0xe0a020, path: BOT_PATH, spawn: [15, 2, 2], build: buildJack });
   makeBot({ name: 'T-Rex', max: 170, speed: 4.5, walkRate: 8, rad: 0.59, h: 1.84, R: 0.41, barScale: 0.95, tint: 0x3f8f3a, path: BOT_PATH_REV, spawn: [12, 2, 1], build: buildTrex });
   function showBot() {
     botEl.innerHTML = bots.map(function (b) {
@@ -2595,7 +2570,7 @@
     b.last = label + ' ' + amount;
     showBot();
   }
-  // vs the 200 HP penguin: ring 100 (2 hits), bomb 50 (4 hits), rocket 67 (3 hits); bomb and rocket splash = 50% of a direct hit
+  // vs the 200 HP penguin: wave 100 (2 hits), bomb 50 (4 hits), rocket 67 (3 hits); bomb and rocket splash = 50% of a direct hit
   // (the 120 HP gnome goes down in 3 bombs / 2 rockets / 2 rings; the 150 HP jack in 3 bombs / 3 rockets / 2 rings)
   function applyShotDamage(s, hit, x, y, z) {
     var sr = s.sr;                                   // your own explosions hurt you too if you stand next to them
@@ -2653,7 +2628,7 @@
       if (dist < 0.01 || Math.abs(dist - o.r) > 1.2) continue;         // the wave hasn't reached it (or passed it)
       if (vp.dot(o.f) / dist < 0.707) continue;                        // outside the 90 degree arc
       hs.push(b);
-      elemFx(o.ci, b.x, b.y + b.h * 0.5, b.z, 1, false, paletteColor(o.ci)); hitBot(b, RING_DMG * (COLOR_DMG[o.ci] || 1), 'ring', o.ci, b.x - o.org.x, b.z - o.org.z);
+      elemFx(o.ci, b.x, b.y + b.h * 0.5, b.z, 1, false, paletteColor(o.ci)); hitBot(b, RING_DMG * (COLOR_DMG[o.ci] || 1), 'wave', o.ci, b.x - o.org.x, b.z - o.org.z);
     }
   }
   function updateBot(b, dt) {
@@ -2777,7 +2752,6 @@
   }
   function updateBots(dt) {
     botHostNow = botHost();
-    if (tagActive) { for (var tb = 0; tb < bots.length; tb++) { var tbb = bots[tb]; tbb.alive = false; tbb.G.visible = false; tbb.bar.visible = false; tbb.respawn = 5; } return; }      // infection: no bots
     if (botHostNow && !wasBotHost) {               // the previous host left: carry on from where the bots are
       for (var j = 0; j < bots.length; j++) {
         var q = bots[j], bd = 1e9;
@@ -2944,16 +2918,21 @@
       if (first) focusEl(first);
     };
     function nextTo(cur, list, dir) {
-      var r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, best = null, bs = 1e12;
+      var r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, c = [];
       list.forEach(function (e) {
         if (e === cur) return;
         var b = e.getBoundingClientRect(), dx = b.left + b.width / 2 - cx, dy = b.top + b.height / 2 - cy;
         if (dir === 0 ? dy > -4 : dir === 1 ? dy < 4 : dir === 2 ? dx > -4 : dx < 4) return;
         var main = dir < 2 ? Math.abs(dy) : Math.abs(dx), cross = dir < 2 ? Math.abs(dx) : Math.abs(dy);
         if (dir >= 2 && cross > Math.max(r.height, b.height) * 0.8) return;               // left / right stay on the same row
-        var sc = main + cross * 2; if (sc < bs) { bs = sc; best = e; }
+        c.push({ e: e, main: main, cross: cross });
       });
-      return best;
+      if (!c.length) return null;
+      if (dir >= 2) { c.sort(function (p, q) { return p.main + p.cross * 2 - (q.main + q.cross * 2); }); return c[0].e; }
+      var near = Math.min.apply(null, c.map(function (q) { return q.main; }));              // up / down: go to the NEAREST row first (a wide dropdown below a narrow one must not be skipped), then the closest across it
+      c = c.filter(function (q) { return q.main <= near + 20; });
+      c.sort(function (p, q) { return p.cross - q.cross; });
+      return c[0].e;
     }
     function cycle(e, d) {                           // dropdown: pick the next / previous choice; number box: step it
       if (e.tagName === 'SELECT') {
@@ -3045,8 +3024,8 @@
     // ---- game mode picker, result screen, replay ----
     var gmMode = document.getElementById('gmMode'), gmTarget = document.getElementById('gmTarget'), gmNote = document.getElementById('gmNote');
     var resEl = document.getElementById('result'), resRows = document.getElementById('resRows');
-    var GM_DEFAULT = [0, 500, 5, 10, 200, 10, 0, 15, 120], mapSelect = document.getElementById('mapSelect');
-    mapSelect.addEventListener('change', function () { mapSel = mapSelect.value | 0; if (mapSel !== 1 && gm.mode === 4) gm.mode = 0; if (mapSel !== 2 && gm.mode === 7) gm.mode = 0; if (mapSel !== 3 && gm.mode === 8) gm.mode = 0; syncGmControls(); });
+    var GM_DEFAULT = [0, 1000, 5, 10, 500, 25, 0, 25, 120], mapSelect = document.getElementById('mapSelect');
+    mapSelect.addEventListener('change', function () { mapSel = mapSelect.value | 0; if (mapSel !== 1 && gm.mode === 4) gm.mode = 6; if (mapSel !== 2 && gm.mode === 7) gm.mode = 6; if (mapSel !== 3 && gm.mode === 8) gm.mode = 6; if (mapSel !== 0 && gm.mode === 5) gm.mode = 6; syncGmControls(); });
     mapSelect.addEventListener('keydown', function (e) { e.stopPropagation(); });
     (function () {                                    // practice pickers: every form, element, weapon and movement ability
       function fill(id, names, key) {
@@ -3056,7 +3035,7 @@
         el.addEventListener('change', function () { pracPick[key] = el.value | 0; if (practiceActive) applyPractice(); });
         el.addEventListener('keydown', function (e) { e.stopPropagation(); });
       }
-      fill('pracForm', ['Gnome', 'Penguin', 'Jack', 'T-Rex'], 'form');
+      fill('pracForm', ['Gnome', 'Penguin', 'Jack-in-the-Box', 'T-Rex'], 'form');
       fill('pracElem', ['Fire', 'Ice', 'Poison', 'Void'], 'elem');
       fill('pracWeap', WEAPONS.map(function (w) { return w.name; }), 'weap');
       fill('pracAbil', ABILITIES.map(function (a) { return a.name; }), 'abil');
@@ -3067,11 +3046,11 @@
       if (document.activeElement !== mapSelect) mapSelect.value = String(desiredMap());
       if (document.activeElement !== gmMode) gmMode.value = String(r.mode);
       if (document.activeElement !== gmTarget) gmTarget.value = r.mode && r.mode !== 6 ? String(r.target) : '';
-      gmNote.textContent = r.mode === 8 ? 'Forest. Everyone is a Gnome with the wave, teleport and poison; no heals, chests or bots. One player starts infected (green), everybody else is a survivor (orange). Tag survivors with a wave or by touching them and they join you. Survivors win if one is still untagged when the ' + r.target + ' s timer ends; the infection wins if everyone is tagged. The player who starts infected rotates every round. Survivors can poison infected players to knock them back.' : r.mode === 7 ? 'Colosseum. Everyone (bots too) is a Penguin with lob, freeze and dash. Points: 1 for every 4 s you hold the hill ALONE (bots do not count; two players on it = nobody scores), 3 for knocking a player out while you stand on the hill, 1 for knocking out a player who is on it while you are outside. First to ' + r.target + ' wins.' : r.mode === 6 && mine ? 'No goal: choose your own form, element, weapon and movement ability below. Respawns keep your picks.' : !mine ? 'The host (whoever has been here longest) picks the map and game mode.' :
-        r.mode === 5 ? 'Everyone is a Gnome with extra jump, missiles and void. A bot KO is worth the 1-3 coins it carries; knocking out a player takes ALL their coins. First to ' + r.target + ' coins wins.' : r.mode === 4 ? 'Sky islands. Everyone is a T-Rex with fire missiles and a jetpack. Bots are T-Rexes here and do not affect capture. Hold each point for 5 s uncontested; the first team to ' + r.target + ' points wins.' : r.mode === 0 ? 'No goal: just play.' : 'First to reach ' + r.target + (r.mode === 1 ? ' points' : r.mode === 2 ? ' in a row (player KOs without going down)' : ' player KOs') + ' wins.';
+      gmNote.textContent = r.mode === 8 ? 'Forest. Everyone is a Gnome with the wave, teleport and poison; no heals or chests; the bots are Gnomes. One player starts infected (green), everybody else is a survivor (orange). Tag survivors with a wave or by touching them and they join you. Survivors win if one is still untagged when the ' + r.target + ' s timer ends; the infection wins if everyone is tagged. The player who starts infected rotates every round. Survivors can poison infected players to knock them back.' : r.mode === 7 ? 'Colosseum. Everyone (bots too) is a Penguin with bomb, freeze and dash. Points: 1 for every 4 s you hold the hill ALONE (bots do not count; two players on it = nobody scores), 3 for knocking a player out while you stand on the hill, 1 for knocking out a player who is on it while you are outside. First to ' + r.target + ' wins.' : r.mode === 6 && mine ? 'No goal: choose your own form, element, weapon and movement ability below. Respawns keep your picks.' : !mine ? 'The host (whoever has been here longest) picks the map and game mode.' :
+        r.mode === 5 ? 'Castle only. Everyone is a Jack-in-the-Box with extra jump, orbs and void. A bot KO is worth the 1-3 coins it carries; knocking out a player takes ALL their coins. First to ' + r.target + ' coins wins.' : r.mode === 4 ? 'Sky islands. Everyone is a T-Rex with fire rockets and a jetpack. Bots are T-Rexes here and do not affect capture. Hold each point for 5 s uncontested; the first team to ' + r.target + ' points wins.' : r.mode === 0 ? 'No goal: just play.' : 'Classic: first to reach ' + r.target + ' points wins.';
       updateKillHud();
     }
-    gmMode.addEventListener('change', function () { gm.mode = gmMode.value | 0; if (!gm.t[gm.mode]) gm.t[gm.mode] = GM_DEFAULT[gm.mode]; if (gm.mode === 4) { mapSel = 1; mapSelect.value = '1'; } if (gm.mode === 7) { mapSel = 2; mapSelect.value = '2'; } if (gm.mode === 8) { mapSel = 3; mapSelect.value = '3'; } syncGmControls(); });
+    gmMode.addEventListener('change', function () { gm.mode = gmMode.value | 0; if (!gm.t[gm.mode]) gm.t[gm.mode] = GM_DEFAULT[gm.mode]; if (gm.mode === 4) { mapSel = 1; mapSelect.value = '1'; } if (gm.mode === 7) { mapSel = 2; mapSelect.value = '2'; } if (gm.mode === 8) { mapSel = 3; mapSelect.value = '3'; } if (gm.mode === 5) { mapSel = 0; mapSelect.value = '0'; } syncGmControls(); });
     gmTarget.addEventListener('input', function () { var v = Math.max(1, Math.min(9999, gmTarget.value | 0)); if (gm.mode) { gm.t[gm.mode] = v; } updateKillHud(); });
     gmTarget.addEventListener('keydown', function (e) { e.stopPropagation(); });
     gmMode.addEventListener('keydown', function (e) { e.stopPropagation(); });
@@ -3101,7 +3080,7 @@
       resEl.className = iWon ? 'win' : 'lose'; resEl.style.display = 'flex';
       document.getElementById('resTitle').textContent = iWon ? 'VICTORY' : 'DEFEAT';
       document.getElementById('resSub').textContent = r.mode === 4 ? (iWon ? 'Your team (' : 'Team ') + winnerName + (iWon ? ')' : '') + ' reached ' + r.target + ' points.' : (iWon ? 'You' : winnerName || 'Another player') + ' reached ' +
-        (r.mode === 1 ? r.target + ' points' : r.mode === 2 ? 'a ' + r.target + ' kill streak' : r.mode === 5 ? r.target + ' coins' : r.mode === 7 ? r.target + ' King of the Hill points' : r.target + ' player KOs') + '.';
+        (r.mode === 1 ? r.target + ' points' : r.mode === 5 ? r.target + ' coins' : r.mode === 7 ? r.target + ' King of the Hill points' : r.target + ' points') + '.';
       while (resRows.firstChild) resRows.removeChild(resRows.firstChild);
       [['Your score', myScore()], ["Players KO'd", pKills], ["Bots KO'd", bKills], ['Deaths', deaths], ['Best streak', bestStreak]].forEach(function (a) {
         var tr = document.createElement('tr'); cell(tr, a[0]); cell(tr, String(a[1]), 'n'); resRows.appendChild(tr);
@@ -3148,7 +3127,6 @@
         sbRows.appendChild(tr);
       });
     }
-    window.mmBoard = function () { showBoard(!sbOn); };
     function showBoard(on) { if (on === sbOn) return; sbOn = on; sbEl.style.display = on ? 'block' : 'none'; if (on) renderBoard(); }
     window.addEventListener('keydown', function (e) { if (e.code === 'Tab') { e.preventDefault(); if (!menuOpen) showBoard(true); } });
     window.addEventListener('keyup', function (e) { if (e.code === 'Tab') { e.preventDefault(); showBoard(false); } });
@@ -3231,7 +3209,7 @@
   var CLASSES = [
     { name: 'Gnome',   max: 120, eye: 0.95, rad: 0.5,  R: 0.32, h: 1.45, stam: Infinity, regen: 0,   tint: 0x2f7a3a, css: '#4dbf6a', icon: 'gnome',   walkRate: 15, build: buildGnome },
     { name: 'Penguin', max: 200, eye: 1.6,  rad: 0.65, R: 0.45, h: 2.05, stam: 2,        regen: 0.5, tint: 0x2b3050, css: '#7f8fe0', icon: 'penguin', walkRate: 9,  build: buildPenguin },
-    { name: 'Jack',    max: 150, eye: 1.19, rad: 0.56, R: 0.37, h: 1.68, stam: 4,        regen: 1.2, tint: 0xe0a020, css: '#e0a020', icon: 'box',     walkRate: 7,  build: buildJack },
+    { name: 'Jack-in-the-Box', max: 150, eye: 1.19, rad: 0.56, R: 0.37, h: 1.68, stam: 4,        regen: 1.2, tint: 0xe0a020, css: '#e0a020', icon: 'box',     walkRate: 7,  build: buildJack },
     { name: 'T-Rex',   max: 170, eye: 1.36, rad: 0.59, R: 0.4,  h: 1.84, stam: 3,        regen: 1.0, tint: 0x3f8f3a, css: '#5fbf4a', icon: 'trex',    walkRate: 8,  build: buildTrex }
   ];
   var pc = 0, stamina = 0, exhausted = false;
@@ -3244,10 +3222,10 @@
     showHp();
   }
   // ---- Catch-up loadouts ----
-  // Everyone starts with the weakest of each: Penguin, Freeze, Lob, Dash. Tiers below run worst -> best (index 0..3).
-  var FORM_TIERS = [1, 3, 2, 0];        // Penguin, T-Rex, Jack, Gnome            (indices into CLASSES)
+  // Everyone starts with the weakest of each: Penguin, Freeze, Bomb, Dash. Tiers below run worst -> best (index 0..3).
+  var FORM_TIERS = [1, 3, 2, 0];        // Penguin, T-Rex, Jack-in-the-Box, Gnome            (indices into CLASSES)
   var ELEM_TIERS = [1, 3, 0, 2];        // Freeze, Void, Fire, Poison              (indices into COLORS)
-  var WEAP_TIERS = [0, 1, 3, 2];        // Lob bomb, Missile, Orb, Wave            (indices into WEAPONS)
+  var WEAP_TIERS = [0, 1, 3, 2];        // Bomb, Rocket, Orb, Wave            (indices into WEAPONS)
   var ABIL_TIERS = [1, 2, 0, 3];        // Dash, Teleport, Extra jump, Jetpack     (indices into ABILITIES)
   var CATCHUP_PTS = 80;                 // each 80 points behind the leader is worth about one tier
   function myScore() { return scoreOf(pKills, bKills, deaths, bestStreak); }
@@ -3279,7 +3257,7 @@
       m.style.opacity = '1'; clearTimeout(m._t); m._t = setTimeout(function () { m.style.opacity = '0'; }, 4500);
     }
   }
-  setClass(1, true);                    // Penguin to start (colour, weapon and ability start at Freeze, Lob, Dash too)
+  setClass(1, true);                    // Penguin to start (colour, weapon and ability start at Freeze, Bomb, Dash too)
 
   // ---- Heal boxes ----
   // No host needed: a new box spawns every 8 s at a position worked out from the clock, so every player's
@@ -3442,7 +3420,7 @@
       }
     }
   }
-  // Ring: a 90-degree arc of floor wave that grows outward in front of the player
+  // Wave: a 90-degree arc of floor wave that grows outward in front of the player
   var ringGeo = new THREE.RingGeometry(0.82, 1, 32, 1, -Math.PI / 4, Math.PI / 2);
   var rings = [], RING_MAX = 8, RING_SPEED = 18.2;
   function spawnRing(p, y, color, pt, mine, ci, owner) {
@@ -3473,7 +3451,7 @@
     if (vp.dot(o.f) / dist < 0.707) return;
     o.hitMe = true;
     if (tagActive && !myInf && peerInf[o.owner] === 1) { tagMe(o.owner); return; }      // an infected player's wave tags a survivor instead of hurting
-    if (!damagePlayer(RING_DMG * (COLOR_DMG[o.ci] || 1), false, o.owner, 'ring')) statusMe(o.ci, pos.x - o.org.x, pos.z - o.org.z, o.owner);
+    if (!damagePlayer(RING_DMG * (COLOR_DMG[o.ci] || 1), false, o.owner, 'wave')) statusMe(o.ci, pos.x - o.org.x, pos.z - o.org.z, o.owner);
   }
   function updateRings(dt) {
     for (var i = rings.length - 1; i >= 0; i--) {
@@ -3515,74 +3493,17 @@
     var fx = -Math.sin(yaw) * cp, fy = Math.sin(pitch), fz = -Math.cos(yaw) * cp;
     var p = [pos.x + fx * 0.8, pos.y + fy * 0.8, pos.z + fz * 0.8];
     var W = WEAPONS[weapon];
-    if (W.w === 2) {                                  // ring: no velocity, just origin + facing
+    if (W.w === 2) {                                  // wave: no velocity, just origin + facing
       var rp = [pos.x, pos.y - EYE + 0.9, pos.z];
       spawnRing(rp, yaw, paletteColor(colorIdx), pitch, true, colorIdx);
       if (room) room.emit('shot', { p: rp, w: 2, yaw: yaw, pt: pitch, c: colorIdx }).catch(function () {});
       return;
     }
-    var v = [fx * W.speed, fy * W.speed + W.lift, fz * W.speed];       // forward throw + upward lob
+    var v = [fx * W.speed, fy * W.speed + W.lift, fz * W.speed];       // forward throw + upward bomb
     spawnShot(p, v, paletteColor(colorIdx), W.g, W.w, 'me', colorIdx);   // render our own immediately
     if (room) room.emit('shot', { p: p, v: v, g: W.g, w: W.w, c: colorIdx }).catch(function () {});
   }
 
-
-  // ---------- Touch controls: left stick moves, drag the right side to look, buttons for attack / movement ability / jump / sprint ----------
-  var touch = { on: false, mx: 0, mz: 0, fire: false, ab: false, jump: false, sprint: false };
-  (function () {
-    var root = document.getElementById('touch'), stick = document.getElementById('tStick'), knob = document.getElementById('tKnob'), look = document.getElementById('tLook');
-    var atk = document.getElementById('tAtk'), abl = document.getElementById('tAbil'), jmp = document.getElementById('tJump'), spr = document.getElementById('tSprint'), sc = document.getElementById('tScores');
-    function enable() { if (touch.on) return; touch.on = true; document.body.classList.add('touch'); }
-    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) enable();
-    window.addEventListener('touchstart', enable, { passive: true });
-    function hold(el, key) {                                   // a button that is "down" while a finger is on it
-      var id = null;
-      el.addEventListener('pointerdown', function (e) { e.preventDefault(); id = e.pointerId; try { el.setPointerCapture(id); } catch (x) {} touch[key] = true; el.classList.add('on'); });
-      function up(e) { if (e.pointerId !== id) return; id = null; touch[key] = false; el.classList.remove('on'); }
-      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
-    }
-    hold(atk, 'fire'); hold(abl, 'ab'); hold(jmp, 'jump'); hold(spr, 'sprint');
-    sc.addEventListener('click', function () { if (window.mmBoard) window.mmBoard(); });
-    // joystick
-    var sid = null, R = 50;
-    function move(e) {
-      var r = stick.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.sqrt(dx * dx + dy * dy) || 1, k = Math.min(1, d / R);
-      var nx = dx / d * k, ny = dy / d * k;
-      knob.style.transform = 'translate(' + (nx * R) + 'px,' + (ny * R) + 'px)';
-      touch.mx = Math.abs(nx) < 0.12 ? 0 : nx; touch.mz = Math.abs(ny) < 0.12 ? 0 : ny;     // up on the stick = forward (negative z)
-    }
-    stick.addEventListener('pointerdown', function (e) { e.preventDefault(); sid = e.pointerId; try { stick.setPointerCapture(sid); } catch (x) {} move(e); });
-    stick.addEventListener('pointermove', function (e) { if (e.pointerId === sid) move(e); });
-    function stickUp(e) { if (e.pointerId !== sid) return; sid = null; touch.mx = 0; touch.mz = 0; knob.style.transform = ''; }
-    stick.addEventListener('pointerup', stickUp); stick.addEventListener('pointercancel', stickUp); stick.addEventListener('lostpointercapture', stickUp);
-    // look: drag on the right side of the screen
-    var lid = null, lx = 0, ly = 0;
-    look.addEventListener('pointerdown', function (e) { e.preventDefault(); lid = e.pointerId; lx = e.clientX; ly = e.clientY; try { look.setPointerCapture(lid); } catch (x) {} });
-    look.addEventListener('pointermove', function (e) {
-      if (e.pointerId !== lid) return;
-      yaw -= (e.clientX - lx) * 0.006; pitch -= (e.clientY - ly) * 0.006; lx = e.clientX; ly = e.clientY;
-    });
-    function lookUp(e) { if (e.pointerId === lid) lid = null; }
-    look.addEventListener('pointerup', lookUp); look.addEventListener('pointercancel', lookUp); look.addEventListener('lostpointercapture', lookUp);
-    ['contextmenu', 'gesturestart'].forEach(function (n) { root.addEventListener(n, function (e) { e.preventDefault(); }); });
-    // cooldown rings + labels
-    var atkFg = atk.querySelector('.fg'), ablFg = abl.querySelector('.fg'), atkT = document.getElementById('tAtkT'), ablT = document.getElementById('tAbilT'), lastLbl = '';
-    function ring(fg, el, p, cooling) { fg.style.strokeDashoffset = (289 * (1 - Math.max(0, Math.min(1, p)))).toFixed(1); el.classList.toggle('cd', cooling); }
-    window.updateTouchUi = function () {
-      if (!touch.on) return;
-      root.style.display = (menuOpen || matchOver) ? 'none' : '';
-      var W = WEAPONS[weapon], A = ABILITIES[ability];
-      ring(atkFg, atk, fireCooldown > 0 ? 1 - fireCooldown / W.cd : 1, fireCooldown > 0);
-      var ap = 1, cool = false;
-      if (ability === 3) { ap = jetFuel / JET_MAX; cool = jetFuel < JET_MAX * 0.999; }      // jetpack: the ring is the fuel tank
-      else if (ability === 0) { ap = jumpsLeft / 2; cool = jumpsLeft < 2; }                 // extra jump: the ring is your air jumps
-      else if (abilityCd > 0) { ap = 1 - abilityCd / A.cd; cool = true; }
-      ring(ablFg, abl, ap, cool);
-      abl.classList.toggle('off', nullT > 0 || freezeT > 0);
-      var lbl = W.name + '|' + A.name; if (lbl !== lastLbl) { lastLbl = lbl; atkT.textContent = W.name; ablT.textContent = A.name; }
-    };
-    window.mmTouch = touch;
-  })();
 
   // ---------- Main loop ----------
   var last = performance.now(), hudTick = 0;
@@ -3611,9 +3532,8 @@
     if (keys.Space) jump = true;
     if (keys.ShiftLeft || keys.ShiftRight) sprint = true;
     if (keys.KeyF) shoot = true;
-    if (touch.on) { mx += touch.mx; mz += touch.mz; if (touch.jump) jump = true; if (touch.sprint) sprint = true; if (touch.fire) shoot = true; }
 
-    var abUse = !!(keys.KeyE || touch.ab || (pad && pad.buttons[6] && (pad.buttons[6].pressed || pad.buttons[6].value > 0.5)));
+    var abUse = !!(keys.KeyE || (pad && pad.buttons[6] && (pad.buttons[6].pressed || pad.buttons[6].value > 0.5)));
     var startNow = !!(pad && pad.buttons[9] && pad.buttons[9].pressed);
     if (startNow && !prevStart && window.toggleMenuFromPad) window.toggleMenuFromPad();
     prevStart = startNow;
@@ -3633,7 +3553,6 @@
       if (poisonT <= 0) { poisonStacks = 0; showHp(); }
     }
     inMX = mx; inMZ = mz;
-    if (touch.on) window.updateTouchUi();
     abilityCd -= dt;
     if (abUse && !prevAbUse && abilityCd <= 0) useAbility();
     prevAbUse = abUse;
