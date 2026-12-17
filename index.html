@@ -860,9 +860,13 @@
     // pickup spots (used by the non-tag modes) and bot patrols, all on open ground
     var spotTries = 0;
     while (FOREST.spots.length < 12 && spotTries++ < 600) { var kx = (R() * 2 - 1) * 26, kz = (R() * 2 - 1) * 26; if (hits([kx - 1.4, kx + 1.4, kz - 1.4, kz + 1.4])) continue; FOREST.spots.push([kx, kz, 0]); }
-    var ring = []; for (k = 0; k < 16; k++) ring.push([+(21 * Math.cos(k * TAU / 16)).toFixed(1), +(21 * Math.sin(k * TAU / 16)).toFixed(1)]);
-    FOREST.paths = [ring, ring.slice().reverse().map(function (p) { return [p[0], p[1]]; }), [[-24, 6], [24, 6], [24, -6], [-24, -6]], [[6, -24], [6, 24], [-6, 24], [-6, -24]]];
-    FOREST.paths.forEach(function (p) { FOREST.spawns.push([p[0][0], p[0][1], 1, 0]); });
+    // bot patrols: up the stairs on one side (3.6 -> 6 -> 9 -> 12 m), down the next side, then back along the ground. Each point is [x, z, height]
+    for (q = 0; q < 4; q++) {
+      var path = [], level = function (x, z, y, n) { var p = rot(x, z, n % 4); path.push([p[0], p[1], y]); };
+      level(13.4, 28.5, 0.01, q); level(13.4, 20.4, 3.6, q); level(13.4, 10.9, 6, q); level(13.4, 0, 9, q); path.push([0, 0, 12]);
+      level(13.4, 0, 9, q + 1); level(13.4, 10.9, 6, q + 1); level(13.4, 20.4, 3.6, q + 1); level(13.4, 28.5, 0.01, q + 1);
+      FOREST.paths.push(path); FOREST.spawns.push([path[0][0], path[0][1], 1, path[0][2]]);
+    }
     // scenery that never gets in the way: a wall of distant trees, ferns, glowing flowers, tiny mushrooms, fireflies
     for (k = 0; k < 46; k++) {
       var ang = k / 46 * TAU + R() * 0.1, rad = 36 + R() * 14, tx = Math.cos(ang) * rad, tz = Math.sin(ang) * rad, th = 16 + R() * 10;
@@ -892,7 +896,7 @@
     var feet = pos.y - EYE;
     for (var i = 0; i < FOREST.bounce.length; i++) {
       var b = FOREST.bounce[i];
-      if (pos.x > b[0] && pos.x < b[1] && pos.z > b[2] && pos.z < b[3] && Math.abs(feet - b[4]) < 0.2) { velY = 15; onGround = false; bounceCd = 0.4; sfx('airjump'); break; }
+      if (pos.x > b[0] && pos.x < b[1] && pos.z > b[2] && pos.z < b[3] && Math.abs(feet - b[4]) < 0.2) { velY = 15; onGround = false; bounceCd = 0.4; break; }
     }
   }
   function resize() {
@@ -1069,13 +1073,13 @@
     updateKillHud();
   }
   // ---------- Infection (tag), on the Forest: everyone is a Gnome with the wave, teleport and poison; no heals, no chests; the bots are Gnomes too ----------
-  // One player starts infected (green); everyone else is a survivor (orange). An infected player tags a survivor by hitting them with a wave or
-  // by touching them, and the survivor becomes infected too. If a survivor is still untagged when the round timer runs out, the survivors win;
+  // One player starts infected (green); everyone else is a survivor (orange). An infected player damages a survivor by hitting them with a wave or
+  // by touching them; a survivor whose health runs out that way becomes infected too. If a survivor is still untagged when the round timer runs out, the survivors win;
   // if everybody is infected, the infection wins. Survivors can fight back: their waves hurt infected players (who respawn, still infected).
   // Who starts infected rotates every round. Each player decides for themselves when they are tagged and says so in their presence ("tg"); the
   // host (whoever runs the bots) starts the rounds and everybody else follows ("tr" = round number, "t0" = start on the shared clock, "ti" = the first infected).
   var TAG_GREEN = 0x5fe04a, TAG_ORANGE = 0xff9a2e;
-  var tagActive = false, myInf = false, tagRound = -1, tagT0 = 0, tagIt = null, tagOver = false, tagWinner = '', tagsMade = 0, tagAutoAt = 0, peerInf = {};
+  var tagActive = false, myInf = false, tagRound = -1, tagT0 = 0, tagIt = null, tagOver = false, tagWinner = '', tagsMade = 0, tagAutoAt = 0, tagTouchT = 0, peerInf = {};
   function tagLen() { return Math.max(20, rules().target | 0); }
   function applyTagLoadout() { setClass(0); hp = HP_MAX; colorIdx = 2; weapon = 2; ability = 2; abilityCd = 0; fireCooldown = 0; showWeapon(); showAbility(); showHp(); }   // Gnome, wave, teleport, poison
   function tagRoster() {                           // everybody playing infection right now, sorted so every machine gets the same order
@@ -1101,7 +1105,11 @@
     if (re) re.style.display = 'none';
     if (menuOpen && mel && mel.style.display === 'none') menuOpen = false;     // we were looking at the result screen: back to the game
     freezeT = 0; poisonT = 0; poisonStacks = 0; nullT = 0; kbActive = false; dashT = 0; velY = 0; mvx = 0; mvz = 0;
-    var cr = randomCorner(); pos.set(cr[0], EYE + (cr[2] || 0), cr[1]); onGround = false;
+    var home = round % FOREST.corners.length;       // the infected player gets this corner to themselves; survivors share the others
+    var free = FOREST.corners.filter(function (c, i) { return i !== home; });
+    var who = tagRoster().filter(function (id) { return id !== it; }).indexOf(myPeerId() || 'me');
+    var cr = myInf ? FOREST.corners[home] : free[Math.max(0, who) % free.length];
+    pos.set(cr[0], EYE + (cr[2] || 0), cr[1]); onGround = false;
     applyTagLoadout();
     tagToast(myInf ? 'You start INFECTED. Tag everyone!' : 'RUN! Someone is infected.', myInf ? '#7dff6a' : '#ffb347');
     sfx(myInf ? 'down' : 'loot');
@@ -1165,7 +1173,8 @@
       if (!myInf) for (id in avatars) {            // touching an infected player tags you too
         if (peerInf[id] !== 1) continue;
         var a = avatars[id].position, dx = a.x - pos.x, dz = a.z - pos.z;
-        if (dx * dx + dz * dz < 1.3 && Math.abs(a.y - (pos.y - EYE)) < 1.5) { tagMe(id); surv = 0; inf++; break; }
+        if (dx * dx + dz * dz < 1.3 && Math.abs(a.y - (pos.y - EYE)) < 1.5 && now - tagTouchT >= 1000) {
+          tagTouchT = now; damagePlayer(RING_DMG, false, id, 'touch'); if (myInf) { surv = 0; inf++; } break; }
       }
       if (now - tagT0 > 1000) {
         if (surv + inf < 2) tagEnd('X');
@@ -2095,7 +2104,7 @@
     { name: 'Bomb', speed: 13.8, lift: 9, g: 20, cd: 0.5, w: 0 },
     { name: 'Rocket', speed: 26, lift: 2, g: 4, cd: 0.81, w: 1, color: 0xff6a3d },
     { name: 'Wave', cd: 1.19, w: 2, color: 0x5ad1ff },  // expanding quarter-circle wave, short range
-    { name: 'Orb', speed: 10.9, lift: 1.5, g: 2, cd: 3.74, w: 3, color: 0xffffff }   // big slow orb: huge damage and splash, longest cooldown
+    { name: 'Orb', speed: 10.9, lift: 1.5, g: 2, cd: 2, w: 3, color: 0xffffff }   // big slow orb: huge damage and splash, longest cooldown
   ];
   var RING_DMG = 40;                                   // waves: modest damage, short range, quick recharge
   var rocketGeo = new THREE.BoxGeometry(0.2, 0.2, 0.9);
@@ -2659,6 +2668,7 @@
     var wpt = b.path[b.wp];
     b.walking = false;
     if (b.airborne || frozen) { /* held in the air, or frozen in place */ }
+    else if (curMap === 3) botWalkForest(b, dt, wpt);
     else if (!FLOOR) botWalkIsland(b, dt, wpt);
     else {
       if (Math.hypot(wpt[0] - b.x, wpt[1] - b.z) < 0.4) { b.wp = (b.wp + 1) % b.path.length; b.route = null; wpt = b.path[b.wp]; }
@@ -2690,6 +2700,113 @@
     if (g < -1e8) { b.airborne = true; b.vy = 0; b.kx = 0; b.kz = 0; }
     else if (b.y < g) b.y = Math.min(g, b.y + 9 * dt);
     else b.y = Math.max(g, b.y - 14 * dt);
+  }
+  // ---- Forest bot pathfinding: a grid with several heights per square, so bots go round mushrooms and trunks and climb the stairs ----
+  var FNAV = 0.4, FN_SIDE = 150, forestNavs = {};
+  function forestClear(x, z, y, R, h) {            // room for a bot of this size to stand at height y?
+    var W = FOREST.walls;
+    for (var i = 0; i < W.length; i++) {
+      var w = W[i];
+      if (w[4] <= y + 0.55 || (w[5] !== undefined && y + h <= w[5] + 0.05)) continue;
+      var dx = x - Math.max(w[0], Math.min(x, w[1])), dz = z - Math.max(w[2], Math.min(z, w[3]));
+      if (dx * dx + dz * dz < R * R) return false;
+    }
+    return true;
+  }
+  function forestNav(R, h) {                       // built once for each bot size, the first time it is needed
+    var key = R + '/' + h; if (forestNavs[key]) return forestNavs[key];
+    var g = forestNavs[key] = { R: R, h: h, col: [], x: [], y: [], z: [], c: [] };
+    for (var c = 0; c < FN_SIDE * FN_SIDE; c++) {
+      var x = -30 + (c % FN_SIDE + 0.5) * FNAV, z = -30 + (((c / FN_SIDE) | 0) + 0.5) * FNAV, list = g.col[c] = [], seen = {};
+      for (var i = 0; i < FOREST.walls.length; i++) {
+        var w = FOREST.walls[i], y = w[4];
+        if (x < w[0] || x > w[1] || z < w[2] || z > w[3] || seen[y] || !forestClear(x, z, y, R, h)) continue;
+        seen[y] = 1; list.push(g.x.length); g.x.push(x); g.y.push(y); g.z.push(z); g.c.push(c);
+      }
+    }
+    return g;
+  }
+  function forestNode(g, c, y) {                   // the standing place in square c that can be walked to from height y (or -1)
+    var l = g.col[c]; for (var i = 0; i < l.length; i++) if (Math.abs(g.y[l[i]] - y) <= 0.5) return l[i];
+    return -1;
+  }
+  function forestNearest(g, x, y, z) {
+    var best = -1, bd = 1e9, cx = Math.floor((x + 30) / FNAV), cz = Math.floor((z + 30) / FNAV);
+    for (var r = 0; r < 10 && best < 0; r++) for (var dz = -r; dz <= r; dz++) for (var dx = -r; dx <= r; dx++) {
+      var ix = cx + dx, iz = cz + dz; if (ix < 0 || iz < 0 || ix >= FN_SIDE || iz >= FN_SIDE) continue;
+      var l = g.col[iz * FN_SIDE + ix];
+      for (var i = 0; i < l.length; i++) { var n = l[i], d = Math.hypot(g.x[n] - x, g.z[n] - z) + Math.abs(g.y[n] - y) * 4; if (Math.abs(g.y[n] - y) < 1 && d < bd) { bd = d; best = n; } }
+    }
+    return best;
+  }
+  function forestLine(g, x0, z0, x1, z1, y) {      // can we walk dead straight, staying at this height?
+    var n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.2);
+    for (var i = 0; i <= n; i++) {
+      var t = n ? i / n : 0, c = Math.floor((z0 + (z1 - z0) * t + 30) / FNAV) * FN_SIDE + Math.floor((x0 + (x1 - x0) * t + 30) / FNAV), m = forestNode(g, c, y);
+      if (m < 0 || Math.abs(g.y[m] - y) > 0.05) return false;
+    }
+    return true;
+  }
+  function forestRoute(g, x0, y0, z0, goal) {      // A*: a list of [x, z] points to walk through
+    var s = forestNearest(g, x0, y0, z0), e = forestNearest(g, goal[0], goal[2], goal[1]);
+    if (s < 0 || e < 0) return [[goal[0], goal[1]]];
+    var N = g.x.length, cost = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), done = new Uint8Array(N), heap = [], best = s, bestH = 1e9;
+    function est(n) { return Math.hypot(g.x[n] - g.x[e], g.z[n] - g.z[e]) / FNAV + Math.abs(g.y[n] - g.y[e]) * 4; }
+    function push(n, f) { var k = heap.length; heap.push([f, n]); while (k > 0) { var pk = (k - 1) >> 1; if (heap[pk][0] <= heap[k][0]) break; var t = heap[pk]; heap[pk] = heap[k]; heap[k] = t; k = pk; } }
+    function pop() { var top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; var k = 0; for (;;) { var l = 2 * k + 1, r = l + 1, m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; var t = heap[m]; heap[m] = heap[k]; heap[k] = t; k = m; } } return top[1]; }
+    function visit(n, from_, c) { if (!done[n] && c < cost[n]) { cost[n] = c; from[n] = from_; push(n, c + est(n)); } }
+    cost[s] = 0; push(s, est(s));
+    while (heap.length) {
+      var cur = pop(); if (done[cur]) continue; done[cur] = 1;
+      var h = est(cur); if (h < bestH) { bestH = h; best = cur; }
+      if (cur === e) break;
+      var ix = g.c[cur] % FN_SIDE, iz = (g.c[cur] / FN_SIDE) | 0, y = g.y[cur];
+      for (var dz = -1; dz <= 1; dz++) for (var dx = -1; dx <= 1; dx++) {
+        if ((!dx && !dz) || ix + dx < 0 || iz + dz < 0 || ix + dx >= FN_SIDE || iz + dz >= FN_SIDE) continue;
+        var n = forestNode(g, (iz + dz) * FN_SIDE + ix + dx, y);
+        if (n >= 0) {
+          if (!dx || !dz || (forestNode(g, iz * FN_SIDE + ix + dx, y) >= 0 && forestNode(g, (iz + dz) * FN_SIDE + ix, y) >= 0)) visit(n, cur, cost[cur] + (dx && dz ? 1.414 : 1));
+          continue;
+        }
+        // nothing level with us: hop down off the edge. Costly, so stairs win; this is for getting off a mushroom after being knocked onto it
+        for (var k = 1; k <= 3; k++) {
+          var jx = ix + dx * k, jz = iz + dz * k; if (jx < 0 || jz < 0 || jx >= FN_SIDE || jz >= FN_SIDE) break;
+          if (!forestClear(-30 + (jx + 0.5) * FNAV, -30 + (jz + 0.5) * FNAV, y, g.R, g.h)) break;
+          var l = g.col[jz * FN_SIDE + jx], low = -1;
+          for (var q = 0; q < l.length; q++) if (g.y[l[q]] < y - 0.5 && (low < 0 || g.y[l[q]] > g.y[low])) low = l[q];
+          if (low >= 0) { visit(low, cur, cost[cur] + k + 60); break; }
+        }
+      }
+    }
+    var pts = [], i = best; while (i !== s && i >= 0) { pts.push(i); i = from[i]; }
+    pts.reverse();
+    var out = [], ax = x0, az = z0, ay = g.y[s], a = 0;          // cut corners on level ground only; stairs are followed square by square
+    while (a < pts.length) {
+      var far = a;
+      for (var j = Math.min(pts.length - 1, a + 24); j > a; j--) if (Math.abs(g.y[pts[j]] - ay) < 0.05 && forestLine(g, ax, az, g.x[pts[j]], g.z[pts[j]], ay)) { far = j; break; }
+      var m = pts[far]; out.push([g.x[m], g.z[m]]); ax = g.x[m]; az = g.z[m]; ay = g.y[m]; a = far + 1;
+    }
+    return out;
+  }
+  function botWalkForest(b, dt, wpt) {
+    if (Math.hypot(wpt[0] - b.x, wpt[1] - b.z) < 0.6 && Math.abs(wpt[2] - b.y) < 0.6) { b.wp = (b.wp + 1) % b.path.length; b.route = null; wpt = b.path[b.wp]; }
+    if (!b.route || !b.route.length) b.route = forestRoute(forestNav(b.R + 0.05, b.h), b.x, b.y, b.z, wpt);
+    var t = b.route[0];
+    while (t && Math.hypot(t[0] - b.x, t[1] - b.z) < 0.15) { b.route.shift(); t = b.route[0]; }
+    var bx0 = b.x, bz0 = b.z;
+    if (t) {
+      var dx = t[0] - b.x, dz = t[1] - b.z, d = Math.sqrt(dx * dx + dz * dz), step = Math.min(d, b.speed * (b.nul > 0 ? 0.6 : 1) * dt);
+      b.walking = true; b.x += dx / d * step; b.z += dz / d * step; b.G.rotation.y = Math.atan2(-dx, -dz);
+    }
+    collideBot(b);
+    var g = groundAt(b.x, b.z, b.y, 0.7);
+    if (g < -1e8) { b.airborne = true; b.vy = 0; b.kx = 0; b.kz = 0; }
+    else if (b.y < g) b.y = Math.min(g, b.y + 9 * dt);
+    else b.y = Math.max(g, b.y - 14 * dt);
+    // wedged for 0.5 s: plan again; still wedged after 3 s: move on to the patrol point
+    b.stuck = Math.hypot(b.x - bx0, b.z - bz0) < 0.4 * dt ? b.stuck + dt : 0;
+    if (b.stuck > 0.5 && b.stuck - dt <= 0.5) b.route = null;
+    if (b.stuck > 3) { b.x = wpt[0]; b.z = wpt[1]; b.y = wpt[2]; b.stuck = 0; b.route = null; }
   }
   function renderBot(b, dt) {                    // position, walk animation, health bar and tint (host and followers alike)
     b.G.position.set(b.x, b.y, b.z);
@@ -3046,7 +3163,7 @@
       if (document.activeElement !== mapSelect) mapSelect.value = String(desiredMap());
       if (document.activeElement !== gmMode) gmMode.value = String(r.mode);
       if (document.activeElement !== gmTarget) gmTarget.value = r.mode && r.mode !== 6 ? String(r.target) : '';
-      gmNote.textContent = r.mode === 8 ? 'Forest. Everyone is a Gnome with the wave, teleport and poison; no heals or chests; the bots are Gnomes. One player starts infected (green), everybody else is a survivor (orange). Tag survivors with a wave or by touching them and they join you. Survivors win if one is still untagged when the ' + r.target + ' s timer ends; the infection wins if everyone is tagged. The player who starts infected rotates every round. Survivors can poison infected players to knock them back.' : r.mode === 7 ? 'Colosseum. Everyone (bots too) is a Penguin with bomb, freeze and dash. Points: 1 for every 4 s you hold the hill ALONE (bots do not count; two players on it = nobody scores), 3 for knocking a player out while you stand on the hill, 1 for knocking out a player who is on it while you are outside. First to ' + r.target + ' wins.' : r.mode === 6 && mine ? 'No goal: choose your own form, element, weapon and movement ability below. Respawns keep your picks.' : !mine ? 'The host (whoever has been here longest) picks the map and game mode.' :
+      gmNote.textContent = r.mode === 8 ? 'Forest. Everyone is a Gnome with the wave, teleport and poison; no heals or chests; the bots are Gnomes. One player starts infected (green), everybody else is a survivor (orange). Hit survivors with waves or touch them (three hits); when their health runs out they join you. Survivors win if one is still untagged when the ' + r.target + ' s timer ends; the infection wins if everyone is tagged. The player who starts infected rotates every round. Survivors can poison infected players to knock them back.' : r.mode === 7 ? 'Colosseum. Everyone (bots too) is a Penguin with bomb, freeze and dash. Points: 1 for every 4 s you hold the hill ALONE (bots do not count; two players on it = nobody scores), 3 for knocking a player out while you stand on the hill, 1 for knocking out a player who is on it while you are outside. First to ' + r.target + ' wins.' : r.mode === 6 && mine ? 'No goal: choose your own form, element, weapon and movement ability below. Respawns keep your picks.' : !mine ? 'The host (whoever has been here longest) picks the map and game mode.' :
         r.mode === 5 ? 'Castle only. Everyone is a Jack-in-the-Box with extra jump, orbs and void. A bot KO is worth the 1-3 coins it carries; knocking out a player takes ALL their coins. First to ' + r.target + ' coins wins.' : r.mode === 4 ? 'Sky islands. Everyone is a T-Rex with fire rockets and a jetpack. Bots are T-Rexes here and do not affect capture. Hold each point for 5 s uncontested; the first team to ' + r.target + ' points wins.' : r.mode === 0 ? 'No goal: just play.' : 'Classic: first to reach ' + r.target + ' points wins.';
       updateKillHud();
     }
@@ -3159,6 +3276,11 @@
     hp -= a; if (!quiet) hurt(); else if (a > 0) sfx('tick');
     if (room && src && src !== 'me' && a > 0) room.emit('dmg', { to: src, n: a, k: label && label.indexOf('poison') === 0 ? 'poison' : '' }).catch(function () {});
     var died = false;
+    var from = src || lastAtk;
+    if (hp <= 0 && tagActive && !myInf && peerInf[from] === 1 && !tagOver && tagRound >= 0 && netNow() >= tagT0) {   // infection: out of health = infected, not knocked out
+      hp = HP_MAX; freezeT = 0; poisonT = 0; poisonStacks = 0; nullT = 0; lastAtk = null;
+      tagMe(from); showHp(); return true;
+    }
     if (hp <= 0) {                                   // down: back to a random corner with full health
       died = true; sfx('down'); deaths++; streak = 0;
       var by = (performance.now() - lastAtkT < 15000) ? lastAtk : null; lastAtk = null;
@@ -3190,7 +3312,7 @@
     if (ci === 1) { freezeT = 0.86; mvx = 0; mvz = 0; dashT = 0; sfx('freeze'); }
     else if (ci === 2) {
       if (poisonT <= 0) { poisonStacks = 0; poisonTick = 1; }
-      poisonT = PLAYER_POISON_SECS; poisonStacks = Math.min(PLAYER_POISON_MAX, poisonStacks + 1); poisonSrc = src; sfx('poison');
+      poisonT = (tagActive && !myInf) ? 5 : PLAYER_POISON_SECS; poisonStacks = Math.min(PLAYER_POISON_MAX, poisonStacks + 1); poisonSrc = src; sfx('poison');
     } else if (ci === 0) {
       var l = Math.sqrt(dx * dx + dz * dz) || 1;
       kbx = dx / l * 12; kbz = dz / l * 12; velY = 7.5; onGround = false; kbActive = true; dashT = 0; sfx('knock');
@@ -3450,7 +3572,6 @@
     if (dist < 0.01 || Math.abs(dist - o.r) > 1.2) return;
     if (vp.dot(o.f) / dist < 0.707) return;
     o.hitMe = true;
-    if (tagActive && !myInf && peerInf[o.owner] === 1) { tagMe(o.owner); return; }      // an infected player's wave tags a survivor instead of hurting
     if (!damagePlayer(RING_DMG * (COLOR_DMG[o.ci] || 1), false, o.owner, 'wave')) statusMe(o.ci, pos.x - o.org.x, pos.z - o.org.z, o.owner);
   }
   function updateRings(dt) {
@@ -3504,6 +3625,16 @@
     if (room) room.emit('shot', { p: p, v: v, g: W.g, w: W.w, c: colorIdx }).catch(function () {});
   }
 
+
+  // Leaving one mode resets you to the Penguin, which can happen after the new mode has already dressed you. So once every mode
+  // has updated, put the current mode's loadout back on whenever the mode has changed.
+  var loadoutModes = '';
+  function keepModeLoadout() {
+    var k = [practiceActive, kothActive, coinActive, cpActive, tagActive].join();
+    if (k === loadoutModes) return;
+    loadoutModes = k;
+    if (tagActive) applyTagLoadout(); else if (practiceActive) applyPractice(); else if (kothActive) applyKothLoadout(); else if (coinActive) applyCoinLoadout(); else if (cpActive) applyTeamLoadout();
+  }
 
   // ---------- Main loop ----------
   var last = performance.now(), hudTick = 0;
@@ -3612,7 +3743,7 @@
     collideShots(dt);
     updateShots(dt);
     updateBursts(dt);
-    updateFx(dt); updateVfx(dt); checkWin(); if (desiredMap() !== curMap) applyMap(desiredMap()); if (curMap === 1) updateIslandFx(dt); if (curMap === 3) updateForestFx(dt, now / 1000); updateTag(dt); updateKoth(dt, now / 1000); updatePractice(); updateCoin(); updateCp(dt, now / 1000);
+    updateFx(dt); updateVfx(dt); checkWin(); if (desiredMap() !== curMap) applyMap(desiredMap()); if (curMap === 1) updateIslandFx(dt); if (curMap === 3) updateForestFx(dt, now / 1000); updateTag(dt); updateKoth(dt, now / 1000); updatePractice(); updateCoin(); updateCp(dt, now / 1000); keepModeLoadout();
     updateBots(dt);
     sendBots(now);
     updateFloaters(dt);
