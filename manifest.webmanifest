@@ -1,0 +1,18 @@
+{
+  "id": "./index.html",
+  "name": "Mage Mania",
+  "short_name": "Mage Mania",
+  "description": "A multiplayer first-person wizard arena: castle, sky islands, colosseum and forest.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#11131a",
+  "theme_color": "#11131a",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
